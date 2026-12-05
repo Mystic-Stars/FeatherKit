@@ -1,0 +1,40 @@
+name: Bug Report / 问题反馈
+description: Report a bug or unexpected behavior in FeatherKit / 反馈 FeatherKit 中的缺陷或异常
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: FeatherKit Version / 版本号
+      description: Copy from Settings → About (e.g. v0.1.0)
+      placeholder: "v0.1.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: Distribution / 安装方式
+      options:
+        - Portable single-file (.exe) / 单文件便携版
+        - Windows NSIS installer / Windows 安装程序
+        - Built from source / 从源码编译
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating System / 操作系统
+      placeholder: "Windows 11 24H2 (x64)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened? / 问题描述与复现步骤
+      placeholder: "Describe the steps to reproduce, expected behavior, and actual behavior..."
+    validations:
+      required: true

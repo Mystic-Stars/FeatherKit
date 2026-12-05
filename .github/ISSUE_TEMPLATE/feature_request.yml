@@ -1,0 +1,20 @@
+name: Feature Request / 功能建议
+description: Propose a new offline tool or UX improvement / 提议新的离线工具或体验改进
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Description / 功能说明
+      description: Describe the tool or enhancement and how it fits FeatherKit's lightweight, offline-first design.
+    validations:
+      required: true
+
+  - type: textarea
+    id: usecase
+    attributes:
+      label: Use Case / 使用场景
+      placeholder: "When do you need this, and what inputs/outputs would be most useful?"
+    validations:
+      required: false
