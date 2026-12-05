@@ -30,7 +30,7 @@ fn render_all_pages(width: f32, height: f32, appearance: AppearancePref, collaps
 
     // Home (with smart detection banner active)
     app.settings_mut().smart_detect = true;
-    assert!(app.detect_text(r#"{"featherkit": true, "tools": 26}"#));
+    assert!(app.detect_text(r#"{"featherkit": true, "tools": 33}"#));
     app.set_page(Page::Home);
     for _ in 0..3 {
         ctx.frame(&mut target, &mut app);
@@ -187,7 +187,7 @@ fn capture_visual_audit_screenshots_if_requested() {
         "zh-CN",
         AppearancePref::Light,
         &|app| {
-            app.detect_text(r#"{"name":"FeatherKit","tools":26}"#);
+            app.detect_text(r#"{"name":"FeatherKit","tools":33}"#);
             app.set_page(Page::Home);
         },
     );
@@ -277,7 +277,7 @@ fn capture_visual_audit_screenshots_if_requested() {
         "zh-CN",
         AppearancePref::Dark,
         &|app| {
-            app.detect_text(r#"{"name":"FeatherKit","tools":26,"offline":true}"#);
+            app.detect_text(r#"{"name":"FeatherKit","tools":33,"offline":true}"#);
             app.set_page(Page::Home);
         },
     );
@@ -527,7 +527,7 @@ fn capture_readme_screenshots_if_requested() {
         ("home-dark.png", AppearancePref::Dark),
     ] {
         capture(name, pref, &|app| {
-            app.detect_text(r#"{"name":"FeatherKit","tools":26}"#);
+            app.detect_text(r#"{"name":"FeatherKit","tools":33}"#);
             app.set_page(Page::Home);
         });
     }

@@ -25,8 +25,8 @@
 ## 特性
 
 - Rust + [CPUI](https://cpui.io) 纯原生渲染，单文件可执行，无 WebView / Electron 与后台常驻
-- 内置 26 个本地离线工具，默认不发起网络请求（仅在手动检查更新时访问 GitHub Releases 并校验 SHA-256）
-- 支持多标签页、剪贴板自动识别、`Ctrl+K` 快速搜索、文件拖放与工具间“发送到…”
+- 内置 33 个本地离线工具，默认不发起网络请求（仅在手动检查更新时访问 GitHub Releases 并校验 SHA-256）
+- 支持多标签页（拖拽重排、中键关闭、`Ctrl+1–9` 切换、关闭恢复）、剪贴板智能识别（`Ctrl+Shift+V`）、`Ctrl+K` 快速搜索、文件拖放与工具间“发送到…”
 - 内置四套浅色 / 深色配色（晴昼、宣纸、夜航、远山），支持中英文与无边框 / 系统窗口实时切换
 
 ## 界面预览
@@ -61,16 +61,16 @@
 - `*-portable.exe`：单文件便携版，免安装，支持在设置内原地更新
 - `*-setup.exe`：Windows NSIS 安装程序
 
-## 内置工具（26）
+## 内置工具（33）
 
 | 分类 | 工具 |
 | --- | --- |
-| **转换** | JSON ↔ YAML、时间戳转换、进制转换、Cron 解析 |
-| **编解码** | Base64 文本、Base64 图片、URL 编解码、HTML 实体、GZip 压缩、JWT 调试器、二维码生成、字符串转义 |
-| **格式化** | JSON 格式化（含树视图）、SQL 格式化、XML 格式化 |
-| **生成** | 哈希 / 校验和 & HMAC、UUID / ULID、Lorem Ipsum、密码生成 |
-| **图形** | 颜色转换（HEX / RGB / HSL / HSV / CMYK、WCAG 对比度、色板） |
-| **测试** | 正则测试、JSONPath 测试 |
+| **转换** | JSON ↔ YAML、JSON ↔ TOML、CSV ↔ JSON（含表格预览）、时间戳转换、进制转换、Cron 解析、IP / CIDR 子网计算、Chmod 权限计算 |
+| **编解码** | Base64 文本、Base64 图片、URL 编解码、HTML 实体、GZip 压缩、JWT 调试器（HS/RS/ES 验签）、X.509 证书解析、二维码生成、字符串转义 |
+| **格式化** | JSON 格式化（含树视图筛选）、SQL 格式化、XML 格式化 |
+| **生成** | 哈希 / 校验和 & HMAC、UUID / ULID、Lorem Ipsum、密码生成、JSON → 代码类型（TS/Rust/Go/Python） |
+| **图形** | 颜色转换（HEX / RGB / HSL / HSV / CMYK、WCAG 对比度、色板）、色盲视觉模拟 |
+| **测试** | 正则测试（含常用预设与速查）、JSONPath 测试 |
 | **文本** | 文本工具（大小写 / 行处理 / 统计）、文本对比、列表比较、Markdown 预览 |
 
 ## 从源码构建

@@ -4,6 +4,29 @@ All notable changes to FeatherKit are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-05
+
+### Added
+- **Advanced tab interactions**:
+  - Drag-to-reorder open tabs smoothly along the tab strip.
+  - Middle-click any open tab to close it immediately (Windows native message hook in both frameless and system-frame modes).
+  - Quick tab switching with `Ctrl+1`–`Ctrl+8` (and `Ctrl+9` for the last open tab), plus reopen recently closed tab (`Ctrl+Shift+R` or via tab menus) and right-click "Close tabs to the right".
+  - Global smart clipboard shortcut `Ctrl+Shift+V` to detect clipboard content and open the best matching tool directly.
+- **7 new built-in offline tools (33 total, zero new external crates)**:
+  - **IP / CIDR Calculator**: IPv4/IPv6 subnet details, address classification, binary representation, IP containment testing, and subnet splitting table.
+  - **JSON ↔ TOML**: Bidirectional conversion between JSON objects and TOML configuration files.
+  - **CSV ↔ JSON**: RFC 4180 CSV/TSV ↔ JSON converter with delimiter options, type inference, and native `ui.table` preview.
+  - **Chmod Calculator**: Interactive 3×3 + special-bit Unix permission matrix synced with octal, `ls -l` symbolic notation, and shell commands.
+  - **X.509 Certificate Inspector**: Pure-Rust ASN.1 DER/PEM parser supporting multi-certificate chains and `.pem`/`.crt`/`.cer`/`.der` drag-and-drop (Subject, Issuer, validity countdown, public key, SAN, Key Usage, EKU, SHA-256/SHA-1 fingerprints).
+  - **JSON → Code Types**: Infer and generate TypeScript interfaces, Rust `serde` structs, Go structs, and Python dataclasses with optional-field merging.
+  - **Color Blindness Simulator**: Linear-RGB simulation for 7 color vision deficiencies on PNG images (with a built-in test chart & PNG export) and single colors.
+
+### Changed
+- **JWT Debugger**: Added offline asymmetric signature verification for `RS256`/`RS384`/`RS512` and `ES256`/`ES384` using SPKI PEM, PKCS#1 RSA PEM, X.509 certificate PEM, JWK, or JWKS (`kid`-aware).
+- **JSON Formatter Tree View**: Added live tree search/filtering, RFC 9535 bracket notation for special object keys, and one-click Copy JSONPath / Copy node JSON actions.
+- **Regex Tester**: Added 8 built-in pattern presets (Email, URL, IPv4, ISO Date, SemVer, UUID, HEX Color, Chinese Mobile) and a collapsible syntax quick-reference sheet.
+- **Smart Detection & Drag-and-Drop**: Extended clipboard auto-detection to recognize X.509 PEM certificates, ULID, IP/CIDR, ISO-8601 timestamps, Chmod symbolic strings, TOML, CSV, SQL, and YAML, and added file-drop routing for `.pem`/`.crt`/`.cer`/`.der`, `.toml`, `.csv`, and `.tsv`.
+
 ## [0.2.0] - 2026-12-05
 
 ### Changed
