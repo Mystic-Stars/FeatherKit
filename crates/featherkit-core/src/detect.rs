@@ -104,7 +104,7 @@ pub fn detect(text: &str) -> Vec<(&'static str, u8)> {
         hits.push(("base64-text", 72));
     }
 
-    hits.sort_by(|a, b| b.1.cmp(&a.1));
+    hits.sort_by_key(|a| std::cmp::Reverse(a.1));
     hits
 }
 

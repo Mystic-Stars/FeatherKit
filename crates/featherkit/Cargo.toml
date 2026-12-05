@@ -7,7 +7,6 @@ license.workspace = true
 authors.workspace = true
 description.workspace = true
 repository.workspace = true
-homepage.workspace = true
 
 [dependencies]
 featherkit-core.workspace = true
@@ -55,4 +54,4 @@ path = "featherkit"
 main = true
 
 [package.metadata.packager.nsis]
-install-mode = "currentUser"
+installer-mode = "currentUser"
