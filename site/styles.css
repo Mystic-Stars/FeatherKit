@@ -614,6 +614,19 @@ button {
   color: var(--muted);
 }
 
+.closing-meta a {
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-decoration-color: rgba(17, 22, 34, 0.28);
+  text-underline-offset: 3px;
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+
+.closing-meta a:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+
 .art-closing {
   aspect-ratio: 746 / 535;
 }

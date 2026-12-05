@@ -4,8 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FeatherKit · 轻如羽毛的离线开发者工具箱</title>
-  <meta name="description" content="FeatherKit 是用 Rust 构建的离线开发者工具箱：26 个常用工具，单文件即开即用，数据从不离开本机。">
+  <meta name="description" content="FeatherKit 是基于 Rust 与 CPUI 构建的离线开发者工具箱：26 个常用开发工具，单文件即开即用，默认零联网请求，支持基于 GitHub Releases 的安全更新。">
   <meta name="theme-color" content="#F4F5F7">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="FeatherKit · 轻如羽毛的离线开发者工具箱">
+  <meta property="og:description" content="Rust 原生渲染的离线开发者工具箱：26 个常用工具，单文件即开即用，零遥测、零 WebView。">
+  <meta property="og:image" content="assets/app-home@1x.webp">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="assets/favicon-32.png">
   <link rel="preload" href="fonts/noto-serif-sc-500-subset.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/hero-paper.webp" as="image">
@@ -27,8 +32,8 @@
         <a href="#download">下载</a>
       </nav>
       <div class="nav-actions">
-        <a class="nav-text" href="#download" data-link="source">GitHub</a>
-        <a class="btn btn-primary btn-sm" href="#download" data-link="download">下载</a>
+        <a class="nav-text" href="https://github.com/Mystic-Stars/FeatherKit" data-link="source" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="btn btn-primary btn-sm" href="#download">下载</a>
       </div>
     </div>
   </header>
@@ -39,15 +44,15 @@
         <img class="hero-bg" src="assets/hero-paper.webp" width="2048" height="1360" alt="" fetchpriority="high">
 
         <div class="hero-copy">
-          <p class="eyebrow" data-intro><span class="dot" aria-hidden="true"></span>完全离线 · 零遥测</p>
+          <p class="eyebrow" data-intro><span class="dot" aria-hidden="true"></span>纯本地离线 · 零遥测</p>
           <h1 id="hero-title" class="display display-xl" data-intro-title>
             <span class="line"><span>轻如羽毛，</span></span>
             <span class="line"><span>装下 26 个开发工具。</span></span>
           </h1>
-          <p class="hero-sub" data-intro>Rust 原生渲染的离线工具箱，单文件即开即用，数据从不离开本机。</p>
+          <p class="hero-sub" data-intro>基于 Rust 与 CPUI 纯原生渲染，无 WebView 与后台常驻；单文件即开即用，数据始终留在你的电脑。</p>
           <div class="actions" data-intro>
-            <a class="btn btn-primary" href="#download" data-link="download">下载 Windows 版</a>
-            <a class="btn btn-outline" href="#download" data-link="source">查看源码</a>
+            <a class="btn btn-primary" href="https://github.com/Mystic-Stars/FeatherKit/releases/latest" data-link="portable" target="_blank" rel="noopener noreferrer">下载 Windows 版</a>
+            <a class="btn btn-outline" href="https://github.com/Mystic-Stars/FeatherKit" data-link="source" target="_blank" rel="noopener noreferrer">GitHub 源码</a>
           </div>
         </div>
 
@@ -56,7 +61,7 @@
         </figure>
 
         <img class="hero-front" src="assets/hero-paper-front.webp" width="2048" height="1360" alt="">
-        <p class="hero-facts">26 个工具 · 单文件 · 0 网络请求 · 中文 / English</p>
+        <p class="hero-facts">26 个离线工具 · 单文件可执行 · 默认 0 联网 · 支持 GitHub 安全更新 · 中文 / English</p>
       </div>
     </section>
 
@@ -99,14 +104,14 @@
           <span class="line"><span>不联网，不追踪，</span></span>
           <span class="line line-muted"><span>不打扰。</span></span>
         </h2>
-        <p class="privacy-sub" data-fade>没有 WebView，没有遥测，没有后台服务——所有处理都在你的电脑上完成。</p>
+        <p class="privacy-sub" data-fade>没有 WebView，没有遥测，没有后台常驻服务——所有工具都在本机离线完成；仅在你主动检查更新时访问 GitHub Releases，并自动校验 SHA-256。</p>
         <dl class="stats">
           <div class="stat" data-fade>
             <dt>内置工具</dt>
             <dd><span class="num" data-count="26">26</span></dd>
           </div>
           <div class="stat" data-fade>
-            <dt>网络请求</dt>
+            <dt>默认联网请求</dt>
             <dd><span class="num">0</span><span class="dot" aria-hidden="true"></span></dd>
           </div>
           <div class="stat" data-fade>
@@ -124,12 +129,15 @@
             <span class="line"><span>一个文件，</span></span>
             <span class="line"><span>就是全部。</span></span>
           </h2>
-          <p class="closing-sub" data-fade>单文件可执行，也提供安装包。支持 Windows 10 / 11。</p>
+          <p class="closing-sub" data-fade>提供单文件便携版（即开即用，支持原地安全更新）与 Windows 安装程序，均附带 SHA-256 校验清单。支持 Windows 10 / 11（x64）。</p>
           <div class="actions" data-fade>
-            <a class="btn btn-primary" href="#download" data-link="download">下载 Windows 版</a>
-            <a class="btn btn-outline" href="#download" data-link="source">查看源码</a>
+            <a class="btn btn-primary" href="https://github.com/Mystic-Stars/FeatherKit/releases/latest" data-link="portable" data-show-size target="_blank" rel="noopener noreferrer">下载单文件版</a>
+            <a class="btn btn-outline" href="https://github.com/Mystic-Stars/FeatherKit/releases/latest" data-link="installer" data-show-size target="_blank" rel="noopener noreferrer">下载安装程序</a>
           </div>
-          <p class="closing-meta" data-fade>v0.1.0 · MIT 许可 · 免费开源</p>
+          <p class="closing-meta" data-fade>
+            <span data-release-version>v0.1.0</span> · MIT 许可 · 免费开源 ·
+            <a href="https://github.com/Mystic-Stars/FeatherKit/releases" data-link="releases" target="_blank" rel="noopener noreferrer">全部版本与 SHA-256 校验</a>
+          </p>
         </div>
         <figure class="art art-closing" data-reveal-img>
           <img src="assets/closing-dusk.webp" width="746" height="535" alt="">
@@ -146,14 +154,15 @@
           <span>FeatherKit</span>
         </a>
         <p>轻量 · 离线 · 开源的开发者工具箱</p>
-        <p class="status"><span class="dot" aria-hidden="true"></span>v0.1.0 · MIT 许可</p>
+        <p class="status"><span class="dot" aria-hidden="true"></span><span data-release-version>v0.1.0</span> · MIT 许可 · Windows 10 / 11</p>
       </div>
       <nav class="footer-cols" aria-label="页脚导航">
         <div>
           <h3>产品</h3>
-          <a href="#download" data-link="download">下载</a>
-          <a href="#download" data-link="changelog">更新日志</a>
-          <a href="#download" data-link="issues">反馈</a>
+          <a href="https://github.com/Mystic-Stars/FeatherKit/releases/latest" data-link="download" target="_blank" rel="noopener noreferrer">下载最新版本</a>
+          <a href="https://github.com/Mystic-Stars/FeatherKit/releases" data-link="releases" target="_blank" rel="noopener noreferrer">全部发行版</a>
+          <a href="https://github.com/Mystic-Stars/FeatherKit/blob/master/CHANGELOG.md" data-link="changelog" target="_blank" rel="noopener noreferrer">更新日志</a>
+          <a href="https://github.com/Mystic-Stars/FeatherKit/issues" data-link="issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
         </div>
         <div>
           <h3>工具</h3>
@@ -161,20 +170,25 @@
           <a href="#tools" data-goto-tab="encode">编码解码</a>
           <a href="#tools" data-goto-tab="format">格式化</a>
           <a href="#tools" data-goto-tab="generate">生成器</a>
+          <a href="#tools" data-goto-tab="graphic">图形颜色</a>
+          <a href="#tools" data-goto-tab="test">正则与测试</a>
+          <a href="#tools" data-goto-tab="text">文本处理</a>
         </div>
         <div>
           <h3>资源</h3>
-          <a href="#privacy">隐私说明</a>
-          <a href="#download" data-link="notices">第三方许可</a>
-          <a href="#download" data-link="source">源代码</a>
+          <a href="#privacy">隐私与离线说明</a>
+          <a href="https://github.com/Mystic-Stars/FeatherKit/blob/master/THIRD-PARTY-NOTICES.md" data-link="notices" target="_blank" rel="noopener noreferrer">第三方许可</a>
+          <a href="https://github.com/Mystic-Stars/FeatherKit/blob/master/LICENSE" data-link="license" target="_blank" rel="noopener noreferrer">MIT 开源协议</a>
+          <a href="https://github.com/Mystic-Stars/FeatherKit" data-link="source" target="_blank" rel="noopener noreferrer">GitHub 源码</a>
         </div>
         <div>
           <h3>致谢</h3>
-          <a href="https://devtoys.app" rel="noopener">DevToys</a>
-          <a href="https://cpui.io" rel="noopener">CPUI</a>
+          <a href="https://devtoys.app" target="_blank" rel="noopener noreferrer">DevToys</a>
+          <a href="https://cpui.io" target="_blank" rel="noopener noreferrer">CPUI</a>
+          <a href="https://www.rust-lang.org" target="_blank" rel="noopener noreferrer">Rust</a>
         </div>
       </nav>
-      <p class="copyright">© 2026 FeatherKit</p>
+      <p class="copyright">© 2026 FeatherKit Contributors · MIT License</p>
     </div>
   </footer>
 

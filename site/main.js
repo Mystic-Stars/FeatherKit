@@ -1,10 +1,16 @@
 (() => {
+  const REPO = "Mystic-Stars/FeatherKit";
+  const REPO_URL = `https://github.com/${REPO}`;
   const LINKS = {
-    download: "",
-    source: "",
-    changelog: "",
-    issues: "",
-    notices: "",
+    download: `${REPO_URL}/releases/latest`,
+    portable: `${REPO_URL}/releases/latest`,
+    installer: `${REPO_URL}/releases/latest`,
+    releases: `${REPO_URL}/releases`,
+    source: REPO_URL,
+    changelog: `${REPO_URL}/blob/master/CHANGELOG.md`,
+    issues: `${REPO_URL}/issues`,
+    notices: `${REPO_URL}/blob/master/THIRD-PARTY-NOTICES.md`,
+    license: `${REPO_URL}/blob/master/LICENSE`,
   };
 
   const CATEGORIES = {
@@ -80,9 +86,68 @@
     const url = LINKS[el.dataset.link];
     if (url) {
       el.href = url;
-      el.rel = "noopener";
+      el.target = "_blank";
+      el.rel = "noopener noreferrer";
     }
   }
+
+  function formatSize(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "";
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${bytes} B`;
+  }
+
+  async function hydrateLatestRelease() {
+    if (typeof fetch !== "function") return;
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+    try {
+      const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+        headers: { Accept: "application/vnd.github+json" },
+        signal: controller?.signal,
+      });
+      if (!res.ok) return;
+      const release = await res.json();
+      if (!release || release.draft || !release.tag_name) return;
+
+      for (const el of $$("[data-release-version]")) {
+        el.textContent = release.tag_name;
+      }
+
+      if (release.html_url) {
+        for (const el of $$('[data-link="download"]')) {
+          el.href = release.html_url;
+        }
+      }
+
+      const assets = Array.isArray(release.assets) ? release.assets : [];
+      const portable = assets.find((a) => /portable.*\.exe$/i.test(a.name || ""));
+      const installer = assets.find((a) => /(setup|installer).*\.exe$/i.test(a.name || ""));
+
+      if (portable?.browser_download_url) {
+        for (const el of $$('[data-link="portable"]')) {
+          el.href = portable.browser_download_url;
+          if (el.hasAttribute("data-show-size") && portable.size) {
+            el.textContent = `下载单文件版 · ${formatSize(portable.size)}`;
+          }
+        }
+      }
+      if (installer?.browser_download_url) {
+        for (const el of $$('[data-link="installer"]')) {
+          el.href = installer.browser_download_url;
+          if (el.hasAttribute("data-show-size") && installer.size) {
+            el.textContent = `下载安装程序 · ${formatSize(installer.size)}`;
+          }
+        }
+      }
+    } catch {
+      // Fall back quietly to the static GitHub Releases links.
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  hydrateLatestRelease();
 
   const tabs = $$('[role="tab"]');
   const tablist = $("[data-tabs]");
