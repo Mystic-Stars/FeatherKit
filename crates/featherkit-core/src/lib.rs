@@ -4,7 +4,12 @@
 //! converters, formatters, generators, testers, and text utilities remain
 //! fast, reusable, and thoroughly unit-testable.
 
+pub mod convert;
 pub mod encode;
 pub mod error;
+pub mod format;
+pub mod generate;
+pub mod testers;
+pub mod text;
 
 pub use error::{CoreError, CoreResult};

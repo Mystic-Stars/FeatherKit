@@ -73,3 +73,171 @@ base64-url-safe-desc = Use '-' and '_' instead of '+' and '/'.
 base64-no-pad = Omit Padding
 base64-no-pad-desc = Do not append trailing '=' padding characters.
 base64-binary-notice = Decoded payload ({ $bytes } bytes) is not valid UTF-8. Showing hexadecimal preview below.
+
+# JSON Formatter
+json-sort-keys = Sort Object Keys
+json-sort-keys-desc = Recursively sort all object keys alphabetically.
+json-view-text = Text
+json-view-tree = Tree
+json-tree-truncated = Tree view shows the first { $limit } nodes for smooth rendering.
+json-tree-empty = Enter valid JSON to browse its tree structure.
+json-selected-path = Selected node
+
+# JSON <-> YAML
+json-yaml-direction = Conversion Direction
+json-yaml-j2y = JSON → YAML
+json-yaml-y2j = YAML → JSON
+json-yaml-json-indent = JSON Indentation
+
+# URL Encoder / Decoder
+url-mode-component = Component (encodeURIComponent)
+url-mode-full = Full URL (encodeURI)
+url-mode-form = Form (space as '+')
+url-parsed-title = Parsed URL Components
+url-part = Component
+url-value = Value
+url-query-params = Query Parameters
+url-param-key = Parameter
+url-param-value = Value
+
+# HTML Entities
+html-scope = Encoding Scope
+html-scope-special = Special Characters Only (< > & " ')
+html-scope-non-ascii = Special + Non-ASCII (Numeric Entities)
+
+# JWT Debugger
+jwt-tab-decode = Decode & Verify
+jwt-tab-encode = Encode
+jwt-token = JWT Token
+jwt-token-placeholder = Paste a JWT (header.payload.signature)…
+jwt-header = Header
+jwt-payload = Payload
+jwt-claims = Standard Claims
+jwt-claim-name = Claim
+jwt-claim-value = Value
+jwt-claim-info = Interpretation
+jwt-expired = Expired
+jwt-not-yet-valid = Not yet valid
+jwt-active = Active
+jwt-verify-section = Signature Verification
+jwt-algorithm = Algorithm
+jwt-secret = Secret Key
+jwt-secret-placeholder = Enter HMAC signing secret…
+jwt-secret-base64 = Secret is Base64 encoded
+jwt-sig-valid = Signature Verified
+jwt-sig-invalid = Invalid Signature
+jwt-sig-unverified = Enter secret to verify
+jwt-sig-unsupported = Asymmetric algorithms (RS/ES/PS) verification is not supported offline yet.
+jwt-encode-action = Generate Token
+
+# Hash / Checksum
+hash-tab-text = Text
+hash-tab-file = File
+hash-algorithms = Algorithms
+hash-hmac = HMAC Mode
+hash-hmac-desc = Compute keyed HMAC digests using a secret key (CRC32 excluded).
+hash-hmac-key = HMAC Secret Key
+hash-hmac-key-placeholder = Enter secret key…
+hash-pick-file = Choose File
+hash-file-selected = { $name } ({ $size })
+hash-file-hint = Choose a file or drag and drop one onto this window to hash it.
+hash-verify = Verify Expected Digest
+hash-verify-placeholder = Paste an expected hash to highlight a matching algorithm…
+hash-matched = Matched
+hash-no-match = No matching digest
+hash-computing = Computing file digests…
+
+# UUID / ULID
+uuid-version = ID Type
+uuid-count = Count
+uuid-hyphens = Include Hyphens
+uuid-braces = Wrap in Braces
+uuid-inspect-section = Inspect UUID
+uuid-inspect-input = UUID to Inspect
+uuid-inspect-placeholder = Paste a UUID to inspect its version, variant, and timestamp…
+uuid-inspect-version = Version
+uuid-inspect-variant = Variant
+uuid-inspect-timestamp = Embedded Timestamp (v7)
+uuid-inspect-standard = Canonical Form
+
+# Timestamp Converter
+ts-unix-input = Unix Timestamp
+ts-unix-placeholder = e.g. 1700000000 or 1700000000000
+ts-unit = Timestamp Unit
+ts-unit-auto = Auto Detect
+ts-unit-sec = Seconds (s)
+ts-unit-ms = Milliseconds (ms)
+ts-unit-us = Microseconds (µs)
+ts-unit-ns = Nanoseconds (ns)
+ts-date-input = Date / Time String
+ts-date-placeholder = e.g. 2026-12-05 14:30:00 or 2026-12-05T14:30:00Z
+ts-now = Now
+ts-timezone = Target Time Zone
+ts-out-local = Local Time
+ts-out-selected-tz = Target Zone Time
+ts-out-utc-iso = UTC (ISO 8601)
+ts-out-rfc3339 = RFC 3339
+ts-out-rfc2822 = RFC 2822
+ts-out-unix-s = Unix Seconds
+ts-out-unix-ms = Unix Milliseconds
+ts-out-relative = Relative Time
+ts-out-weekday = Day of Week
+ts-out-day-of-year = Day of Year
+ts-out-iso-week = ISO Week
+
+# Number Base Converter
+numbase-input = Number Input
+numbase-input-placeholder = e.g. 255, 0xFF, 0b11111111, -42
+numbase-input-base = Input Base
+numbase-auto = Auto (0x / 0b / 0o / dec)
+numbase-bin = Binary (Base 2)
+numbase-oct = Octal (Base 8)
+numbase-dec = Decimal (Base 10)
+numbase-hex = Hexadecimal (Base 16)
+numbase-group = Group Digits
+numbase-group-desc = Insert spaces every 4 digits (or 3 for decimal) for readability.
+
+# Regex Tester
+regex-pattern = Regular Expression
+regex-pattern-placeholder = e.g. (?P<user>\w+)@(?P<host>[\w.-]+)
+regex-flags = Flags
+regex-no-lookaround = Powered by Rust regex (linear-time guaranteed; lookaround and backreferences are not supported).
+regex-test-text = Test Text
+regex-matches-count = { $count } matches
+regex-preview = Highlighted Matches
+regex-preview-truncated = Preview truncated to first 5,000 characters / 500 matches.
+regex-col-index = #
+regex-col-match = Match
+regex-col-range = Span
+regex-col-groups = Capture Groups
+regex-replace-section = Replace
+regex-replace-with = Replacement Template
+regex-replace-placeholder = Supports $1, $2, ${name}…
+regex-replace-output = Replaced Output
+
+# Text Utilities
+textu-case-group = Case Conversion
+textu-line-group = Line Operations
+textu-other-group = Other Transforms
+textu-stats-group = Statistics
+textu-apply-input = Use Output as Input
+textu-sort-asc = Sort A → Z
+textu-sort-desc = Sort Z → A
+textu-sort-natural = Natural Sort
+textu-reverse-lines = Reverse Lines
+textu-dedup = Deduplicate
+textu-remove-empty = Remove Empty
+textu-trim-lines = Trim Lines
+textu-shuffle = Shuffle
+textu-line-numbers = Number Lines
+textu-reverse-text = Reverse Text
+textu-to-halfwidth = Fullwidth → Halfwidth
+textu-to-fullwidth = Halfwidth → Fullwidth
+textu-stat-chars = Characters
+textu-stat-nonws = Non-whitespace
+textu-stat-bytes = UTF-8 Bytes
+textu-stat-words = Words
+textu-stat-lines = Lines
+textu-stat-paragraphs = Paragraphs
+textu-stat-cjk = CJK Chars
+textu-stat-read-time = Est. Read Time

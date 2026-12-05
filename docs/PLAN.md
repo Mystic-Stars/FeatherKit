@@ -146,17 +146,17 @@
 - [x] 1.9 `tests/smoke.rs`：Home、Settings、全部工具 × 亮/暗 × 3 帧
 
 ### Phase 2 — 核心工具批次 A
-- [ ] JSON 格式化（含树视图）
-- [ ] JSON ↔ YAML
-- [ ] URL 编解码
-- [ ] HTML 实体
-- [ ] JWT
-- [ ] 哈希 / 校验和（文本 + 文件后台计算）
-- [ ] UUID / ULID
-- [ ] 时间戳转换
-- [ ] 进制转换
-- [ ] 正则测试
-- [ ] 文本工具
+- [x] JSON 格式化（含树视图）
+- [x] JSON ↔ YAML
+- [x] URL 编解码
+- [x] HTML 实体
+- [x] JWT
+- [x] 哈希 / 校验和（文本 + 文件后台计算）
+- [x] UUID / ULID
+- [x] 时间戳转换
+- [x] 进制转换
+- [x] 正则测试
+- [x] 文本工具
 
 ### Phase 3 — 工具批次 B
 - [ ] GZip

@@ -1,0 +1,205 @@
+//! Regular Expression Tester with live highlights, capture table, and replacement.
+
+use cpui::{IconName, TableColumn, Ui, t};
+use featherkit_core::testers::regex::{RegexFlags, RegexResult, evaluate_regex};
+
+use crate::tools::{Tool, ToolCx};
+use crate::widgets as w;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FlagKey {
+    CaseInsensitive,
+    MultiLine,
+    DotAll,
+    IgnoreWhitespace,
+    SwapGreed,
+}
+
+/// UI state for the Regex Tester tool.
+#[derive(Default)]
+pub struct RegexTool {
+    pattern: String,
+    active_flags: Vec<FlagKey>,
+    text: String,
+    replacement: String,
+    result: RegexResult,
+    error: Option<String>,
+    dirty: bool,
+}
+
+impl RegexTool {
+    fn flags(&self) -> RegexFlags {
+        RegexFlags {
+            case_insensitive: self.active_flags.contains(&FlagKey::CaseInsensitive),
+            multi_line: self.active_flags.contains(&FlagKey::MultiLine),
+            dot_matches_new_line: self.active_flags.contains(&FlagKey::DotAll),
+            ignore_whitespace: self.active_flags.contains(&FlagKey::IgnoreWhitespace),
+            swap_greed: self.active_flags.contains(&FlagKey::SwapGreed),
+        }
+    }
+
+    fn recompute(&mut self) {
+        self.error = None;
+        if self.pattern.is_empty() {
+            self.result = RegexResult::default();
+            return;
+        }
+        match evaluate_regex(&self.pattern, self.flags(), &self.text, &self.replacement) {
+            Ok(res) => self.result = res,
+            Err(err) => {
+                self.result = RegexResult::default();
+                self.error = Some(err.to_string());
+            }
+        }
+    }
+}
+
+impl Tool for RegexTool {
+    fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
+        w::section(ui, t!("regex-pattern"), |ui| {
+            ui.row().w_fill().gap(8).items_center().children(|ui| {
+                if ui
+                    .text_input(&mut self.pattern)
+                    .placeholder(t!("regex-pattern-placeholder"))
+                    .clearable()
+                    .w_fill()
+                    .changed()
+                {
+                    self.dirty = true;
+                }
+                if ui
+                    .multi_toggle_group(&mut self.active_flags)
+                    .outline()
+                    .children(|g| {
+                        g.item(FlagKey::CaseInsensitive, "i")
+                            .tooltip("Case insensitive (?i)");
+                        g.item(FlagKey::MultiLine, "m").tooltip("Multi-line (?m)");
+                        g.item(FlagKey::DotAll, "s")
+                            .tooltip("Dot matches newline (?s)");
+                        g.item(FlagKey::IgnoreWhitespace, "x")
+                            .tooltip("Ignore whitespace (?x)");
+                        g.item(FlagKey::SwapGreed, "U")
+                            .tooltip("Ungreedy / swap greed (?U)");
+                    })
+                {
+                    self.dirty = true;
+                }
+            });
+            ui.text(t!("regex-no-lookaround")).text_sm().muted();
+        });
+
+        if let Some(ref err) = self.error {
+            ui.alert(err).title(t!("common-error")).danger();
+        }
+
+        let text_spec = w::IoSpec::new("regex-text")
+            .allow_open(true)
+            .allow_swap(false);
+        if w::input_panel(ui, &text_spec, t!("regex-test-text"), &mut self.text, 7) {
+            self.dirty = true;
+        }
+
+        if !self.pattern.is_empty() && self.error.is_none() {
+            ui.row().w_fill().gap(8).items_center().children(|ui| {
+                if self.result.total_matches > 0 {
+                    ui.badge(t!("regex-matches-count", count = self.result.total_matches))
+                        .success()
+                        .icon(IconName::Check);
+                } else {
+                    ui.badge(t!("regex-matches-count", count = 0usize));
+                }
+                if self.result.preview_truncated {
+                    ui.text(t!("regex-preview-truncated")).text_sm().muted();
+                }
+            });
+
+            // Highlighted preview via native rich_text
+            if !self.result.preview_spans.is_empty() {
+                w::section(ui, t!("regex-preview"), |ui| {
+                    ui.scroll()
+                        .w_fill()
+                        .max_h(200)
+                        .p(12)
+                        .bg_surface()
+                        .bordered()
+                        .rounded_lg()
+                        .children(|ui| {
+                            ui.rich_text::<()>(|rt| {
+                                for span in &self.result.preview_spans {
+                                    if span.matched {
+                                        rt.code(&span.text).font_bold();
+                                    } else {
+                                        rt.text(&span.text);
+                                    }
+                                }
+                            })
+                            .selectable();
+                        });
+                });
+            }
+
+            // Matches table
+            if !self.result.matches.is_empty() {
+                let c_idx = t!("regex-col-index").to_string();
+                let c_match = t!("regex-col-match").to_string();
+                let c_span = t!("regex-col-range").to_string();
+                let c_groups = t!("regex-col-groups").to_string();
+                let cols = [
+                    TableColumn::new(&c_idx).w(52),
+                    TableColumn::new(&c_match).w(220),
+                    TableColumn::new(&c_span).w(100),
+                    TableColumn::new(&c_groups).w_fill(),
+                ];
+                let table_h = (self.result.matches.len() as f32 * 30.0 + 36.0).clamp(96.0, 260.0);
+                ui.table(&cols, self.result.matches.len())
+                    .h(table_h)
+                    .show(|row, i| {
+                        let m = &self.result.matches[i];
+                        row.text(m.index);
+                        row.text(&m.text).mono();
+                        row.text(format_args!("{}..{}", m.byte_start, m.byte_end))
+                            .mono();
+                        row.text(m.groups.join(", ")).mono();
+                    });
+            }
+        }
+
+        // Replacement section
+        w::section(ui, t!("regex-replace-section"), |ui| {
+            if ui
+                .text_input(&mut self.replacement)
+                .placeholder(t!("regex-replace-placeholder"))
+                .clearable()
+                .w_fill()
+                .changed()
+            {
+                self.dirty = true;
+            }
+            if !self.replacement.is_empty() && self.error.is_none() {
+                let rep_spec = w::IoSpec::new("regex-replace").save_name("replaced.txt");
+                w::output_panel(
+                    ui,
+                    &rep_spec,
+                    t!("regex-replace-output"),
+                    &self.result.replaced,
+                    None,
+                    6,
+                );
+            }
+        });
+
+        if self.dirty {
+            self.recompute();
+            self.dirty = false;
+        }
+    }
+
+    fn receive(&mut self, text: &str) {
+        self.text = text.to_owned();
+        self.dirty = true;
+    }
+
+    fn output_text(&self) -> Option<&str> {
+        (!self.result.replaced.is_empty()).then_some(self.result.replaced.as_str())
+    }
+}

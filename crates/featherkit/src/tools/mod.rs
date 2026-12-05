@@ -1,6 +1,17 @@
 //! Tool trait, runtime context, and factory dispatch.
 
 pub mod base64_text;
+pub mod hash;
+pub mod html;
+pub mod json_formatter;
+pub mod json_yaml;
+pub mod jwt;
+pub mod number_base;
+pub mod regex;
+pub mod text_utils;
+pub mod timestamp;
+pub mod url;
+pub mod uuid;
 
 use std::path::PathBuf;
 
@@ -57,6 +68,17 @@ impl Tool for PlaceholderTool {
 pub fn create(id: ToolId) -> Box<dyn Tool> {
     match id {
         ToolId::Base64Text => Box::new(base64_text::Base64TextTool::default()),
+        ToolId::JsonFormatter => Box::new(json_formatter::JsonFormatterTool::default()),
+        ToolId::JsonYaml => Box::new(json_yaml::JsonYamlTool::default()),
+        ToolId::Url => Box::new(url::UrlTool::default()),
+        ToolId::Html => Box::new(html::HtmlTool::default()),
+        ToolId::Jwt => Box::new(jwt::JwtTool::default()),
+        ToolId::Hash => Box::new(hash::HashTool::default()),
+        ToolId::Uuid => Box::new(uuid::UuidTool::default()),
+        ToolId::Timestamp => Box::new(timestamp::TimestampTool::default()),
+        ToolId::NumberBase => Box::new(number_base::NumberBaseTool::default()),
+        ToolId::Regex => Box::new(regex::RegexTool::default()),
+        ToolId::TextUtils => Box::new(text_utils::TextUtilsTool::default()),
         other => Box::new(PlaceholderTool { id: other }),
     }
 }

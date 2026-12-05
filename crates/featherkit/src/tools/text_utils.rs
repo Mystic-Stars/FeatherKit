@@ -1,0 +1,195 @@
+//! Text Utilities: case transforms, line operations, full/half width, and live statistics.
+
+use cpui::{IconName, Ui, t};
+use featherkit_core::text::utils::{TextStats, TextTransform, apply_transform, compute_stats};
+
+use crate::tools::{Tool, ToolCx};
+use crate::widgets as w;
+
+/// UI state for the Text Utilities tool.
+#[derive(Default)]
+pub struct TextUtilsTool {
+    input: String,
+    output: String,
+    last_transform: Option<TextTransform>,
+    stats: TextStats,
+    stats_dirty: bool,
+}
+
+impl TextUtilsTool {
+    fn run_transform(&mut self, transform: TextTransform) {
+        self.last_transform = Some(transform);
+        self.output = apply_transform(&self.input, transform);
+    }
+
+    fn refresh_stats(&mut self) {
+        self.stats = compute_stats(&self.input);
+        if let Some(t) = self.last_transform
+            && t != TextTransform::ShuffleLines
+        {
+            self.output = apply_transform(&self.input, t);
+        }
+    }
+}
+
+fn stat_card(ui: &mut Ui<'_>, label: impl std::fmt::Display, value: impl std::fmt::Display) {
+    ui.column()
+        .w_fill()
+        .p(12)
+        .gap(4)
+        .bg_surface()
+        .bordered()
+        .rounded_lg()
+        .children(|ui| {
+            ui.text(label).text_sm().muted();
+            ui.heading(value);
+        });
+}
+
+fn format_read_time(seconds: usize) -> String {
+    if seconds == 0 {
+        "0s".to_owned()
+    } else if seconds < 60 {
+        format!("{seconds}s")
+    } else {
+        let mins = seconds / 60;
+        let rem = seconds % 60;
+        if rem == 0 {
+            format!("{mins}m")
+        } else {
+            format!("{mins}m {rem}s")
+        }
+    }
+}
+
+impl Tool for TextUtilsTool {
+    fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
+        let mut clicked_transform: Option<TextTransform> = None;
+
+        // Case conversion buttons
+        w::section(ui, t!("textu-case-group"), |ui| {
+            ui.flow().gap(6).children(|ui| {
+                let cases = [
+                    ("UPPER", TextTransform::Upper),
+                    ("lower", TextTransform::Lower),
+                    ("Title Case", TextTransform::Title),
+                    ("Sentence case", TextTransform::Sentence),
+                    ("camelCase", TextTransform::Camel),
+                    ("PascalCase", TextTransform::Pascal),
+                    ("snake_case", TextTransform::Snake),
+                    ("CONSTANT_CASE", TextTransform::Constant),
+                    ("kebab-case", TextTransform::Kebab),
+                    ("dot.case", TextTransform::Dot),
+                ];
+                for (label, tr) in cases {
+                    let active = self.last_transform == Some(tr);
+                    let btn = ui
+                        .button(label)
+                        .small()
+                        .when(active, |b| b.primary())
+                        .when(!active, |b| b.outline());
+                    if btn.clicked() {
+                        clicked_transform = Some(tr);
+                    }
+                }
+            });
+        });
+
+        // Line operation buttons
+        w::section(ui, t!("textu-line-group"), |ui| {
+            ui.flow().gap(6).children(|ui| {
+                let ops = [
+                    (t!("textu-sort-asc"), TextTransform::SortAsc),
+                    (t!("textu-sort-desc"), TextTransform::SortDesc),
+                    (t!("textu-sort-natural"), TextTransform::SortNatural),
+                    (t!("textu-reverse-lines"), TextTransform::ReverseLines),
+                    (t!("textu-dedup"), TextTransform::DedupLines),
+                    (t!("textu-remove-empty"), TextTransform::RemoveEmptyLines),
+                    (t!("textu-trim-lines"), TextTransform::TrimLines),
+                    (t!("textu-shuffle"), TextTransform::ShuffleLines),
+                    (t!("textu-line-numbers"), TextTransform::NumberLines),
+                ];
+                for (label, tr) in ops {
+                    if ui.button(label).outline().small().clicked() {
+                        clicked_transform = Some(tr);
+                    }
+                }
+            });
+        });
+
+        // Other transforms
+        w::section(ui, t!("textu-other-group"), |ui| {
+            ui.flow().gap(6).children(|ui| {
+                let others = [
+                    (t!("textu-reverse-text"), TextTransform::ReverseText),
+                    (t!("textu-to-halfwidth"), TextTransform::ToHalfwidth),
+                    (t!("textu-to-fullwidth"), TextTransform::ToFullwidth),
+                ];
+                for (label, tr) in others {
+                    if ui.button(label).outline().small().clicked() {
+                        clicked_transform = Some(tr);
+                    }
+                }
+                if !self.output.is_empty()
+                    && ui
+                        .button(t!("textu-apply-input"))
+                        .ghost()
+                        .small()
+                        .icon(IconName::ArrowLeft)
+                        .clicked()
+                {
+                    self.input = self.output.clone();
+                    self.stats_dirty = true;
+                }
+            });
+        });
+
+        // Input & Output editors
+        let spec = w::IoSpec::new("text-utils")
+            .save_name("transformed.txt")
+            .reserved_px(500.0);
+        let ev = w::io_split(ui, spec, &mut self.input, &self.output, None);
+        if ev.input_changed {
+            self.stats_dirty = true;
+        }
+        if ev.swap {
+            std::mem::swap(&mut self.input, &mut self.output);
+            self.stats_dirty = true;
+        }
+
+        // Live statistics grid
+        w::section(ui, t!("textu-stats-group"), |ui| {
+            ui.grid(140).gap(10).children(|ui| {
+                stat_card(ui, t!("textu-stat-chars"), self.stats.chars);
+                stat_card(ui, t!("textu-stat-nonws"), self.stats.non_whitespace);
+                stat_card(ui, t!("textu-stat-bytes"), self.stats.utf8_bytes);
+                stat_card(ui, t!("textu-stat-words"), self.stats.words);
+                stat_card(ui, t!("textu-stat-lines"), self.stats.lines);
+                stat_card(ui, t!("textu-stat-paragraphs"), self.stats.paragraphs);
+                stat_card(ui, t!("textu-stat-cjk"), self.stats.cjk_chars);
+                stat_card(
+                    ui,
+                    t!("textu-stat-read-time"),
+                    format_read_time(self.stats.read_seconds),
+                );
+            });
+        });
+
+        if self.stats_dirty {
+            self.refresh_stats();
+            self.stats_dirty = false;
+        }
+        if let Some(tr) = clicked_transform {
+            self.run_transform(tr);
+        }
+    }
+
+    fn receive(&mut self, text: &str) {
+        self.input = text.to_owned();
+        self.stats_dirty = true;
+    }
+
+    fn output_text(&self) -> Option<&str> {
+        (!self.output.is_empty()).then_some(self.output.as_str())
+    }
+}
