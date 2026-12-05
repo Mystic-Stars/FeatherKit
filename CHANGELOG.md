@@ -4,6 +4,8 @@ All notable changes to FeatherKit are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Changed
 - **Winc-style interface**: the window now follows the island layout of the Winc editor — two
   rounded cards (sidebar and content) on a slightly darker frame, a title bar and a status bar on
@@ -11,14 +13,19 @@ All notable changes to FeatherKit are documented in this file.
 - **Themes**: four built-in palettes from Winc — Daylight (default light), Rice Paper, Night Flight
   (default dark) and Distant Hills — chosen separately for light and dark appearance. They replace
   the seven accent presets (the old `accent` setting is ignored).
-- **Tabs**: opened tools stay as tabs at the top of the content card (persisted across launches);
-  `Ctrl+W` closes a tab, `Ctrl+Tab` / `Ctrl+Shift+Tab` switch tabs.
+- **Tabs**: opened tools stay as borderless 26 px Winc-style capsules at the top of the content
+  card (persisted across launches) with soft accent-tinted active fill, hover-aware hairline
+  dividers, circular close buttons shown only on active or hovered tabs, right-click context menus,
+  a `+` quick-open button, and scrollbar-free horizontal overflow scrolling (`Ctrl+W`, `Ctrl+Tab`,
+  `Ctrl+Shift+Tab`).
+- **Sidebar**: hides completely with `Ctrl+B` (no icon rail), resizes by dragging the gap between
+  the cards, and uses a sleek edge-aligned overlay scrollbar that stays hidden at rest and fades in
+  smoothly on scroll or right-gutter hover without overlapping rows or card corners.
 - **Start page**: the home page is a calm centered column with the clipboard finding, start actions
   with shortcuts, recent tools and favorites (the category card grid is gone).
 - **Settings**: a modal panel with a page list and a search field, grouped rows without icons, theme
   preview tiles, a font size stepper, a keyboard shortcut page and an About page.
-- **Quick Search** opens as a panel near the top of the window; the sidebar hides completely with
-  `Ctrl+B` (no icon rail) and can be resized by dragging the gap between the cards.
+- **Quick Search** opens as a panel near the top of the window.
 - **Status bar** with breadcrumbs, output size, update notice and quick toggles for pinning,
   appearance and settings.
 
