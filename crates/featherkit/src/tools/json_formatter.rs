@@ -254,16 +254,21 @@ impl Tool for JsonFormatterTool {
                                  selected: &mut Option<usize>,
                                  error: Option<&str>| {
                     ui.column().w_fill().gap(6).children(|ui| {
-                        ui.row().w_fill().items_center().gap(8).children(|ui| {
-                            ui.text(t!("json-view-tree")).font_semibold();
-                            ui.spacer();
-                            if let (Some((root, _)), Some(sel)) = (tree, *selected)
-                                && let Some(path) = find_node_path(root, sel)
-                            {
-                                ui.badge(path);
-                                w::copy_icon_button(ui, path);
-                            }
-                        });
+                        ui.row()
+                            .w_fill()
+                            .h(24)
+                            .items_center()
+                            .gap(8)
+                            .children(|ui| {
+                                ui.text(t!("json-view-tree")).font_semibold();
+                                ui.spacer();
+                                if let (Some((root, _)), Some(sel)) = (tree, *selected)
+                                    && let Some(path) = find_node_path(root, sel)
+                                {
+                                    ui.badge(path);
+                                    w::copy_icon_button(ui, path);
+                                }
+                            });
                         if let Some((root, truncated)) = tree {
                             if *truncated {
                                 ui.alert(t!("json-tree-truncated", limit = MAX_TREE_NODES))

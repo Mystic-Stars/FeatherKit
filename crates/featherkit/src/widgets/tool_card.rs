@@ -14,6 +14,7 @@ pub fn tool_card(ui: &mut Ui<'_>, meta: &ToolMeta, is_favorite: bool) -> bool {
     let (_, resp) = ui
         .column()
         .w_fill()
+        .min_h(104)
         .p(14)
         .gap(8)
         .bg_surface()

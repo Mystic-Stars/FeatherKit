@@ -87,6 +87,16 @@ impl FeatherKit {
         &self.settings
     }
 
+    /// Returns a mutable reference to settings (used by automated tests).
+    pub fn settings_mut(&mut self) -> &mut Settings {
+        &mut self.settings
+    }
+
+    /// Opens a tool and passes sample text into it (used by automated tests).
+    pub fn open_tool_with_text(&mut self, id: ToolId, text: &str) {
+        self.open_tool(id, Some(text));
+    }
+
     /// Switches the active page programmatically (used by tests and navigation).
     pub fn set_page(&mut self, page: Page) {
         self.page = page;

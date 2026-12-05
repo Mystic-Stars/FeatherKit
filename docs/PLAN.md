@@ -183,11 +183,11 @@
 - [x] 4.6 首次启动欢迎对话框
 
 ### Phase 5 — 打磨与发布
-- [ ] 5.1 视觉走查：离屏渲染亮/暗 × 宽/窄 × 中/英截图并逐页检查修正
-- [ ] 5.2 性能核对：release 体积、大 JSON / 大文本响应
-- [ ] 5.3 应用图标与 Windows 资源最终核验
-- [ ] 5.4 `cargo-packager` 配置核验
-- [ ] 5.5 README、CHANGELOG、THIRD-PARTY 声明完善
+- [x] 5.1 视觉走查：离屏渲染亮/暗 × 宽/窄 × 中/英截图并逐页检查修正
+- [x] 5.2 性能核对：release 体积、大 JSON / 大文本响应
+- [x] 5.3 应用图标与 Windows 资源最终核验
+- [x] 5.4 `cargo-packager` 配置核验
+- [x] 5.5 README、CHANGELOG、THIRD-PARTY 声明完善
 
 ### Phase 6 — 可选扩展（后续版本）
 证书解码、二维码识别、图片转换/压缩、色盲模拟、JWT RS/ES 验签、更多语言。

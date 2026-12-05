@@ -191,7 +191,9 @@ impl Tool for MarkdownTool {
         let mut changed = false;
         let draw_preview = |ui: &mut Ui<'_>, blocks: &[MdBlock]| {
             ui.column().w_fill().gap(6).children(|ui| {
-                ui.text(t!("md-preview")).font_semibold();
+                ui.row().w_fill().h(24).items_center().children(|ui| {
+                    ui.text(t!("md-preview")).font_semibold();
+                });
                 ui.scroll()
                     .w_fill()
                     .h(preview_h)

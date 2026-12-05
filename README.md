@@ -4,12 +4,34 @@
 
 ## 特性 / Features
 
-- **轻量化**：纯 CPU 原生渲染，无 WebView / Electron，单文件可执行，低内存秒开。
-- **完全离线**：所有数据都在本地处理，无网络请求、无遥测。
-- **现代原生界面**：全部采用 CPUI 原生组件，支持亮/暗主题、多种强调色预设、字号与紧凑模式、简体中文与 English 实时切换。
-- **开箱即用**：覆盖转换器、编解码、格式化、生成器、颜色图形、正则/JSONPath 测试、文本对比与 Markdown 预览等常用开发工具，支持剪贴板智能检测与文件拖放。
+- **极致轻量**：纯 CPU 原生渲染（CPUI 0.1.3），无 WebView / Electron，单文件可执行，秒开低内存。
+- **完全离线**：所有数据均在本地处理，零网络请求、零遥测。
+- **简约现代界面**：100% CPUI 原生组件，支持跟随系统 / 亮色 / 暗色主题、7 种品牌强调色、可调字号、紧凑模式、窗口置顶以及简体中文 / English 实时切换。
+- **高效交互**：剪贴板智能识别（支持关闭）、`Ctrl+K` 全局快速搜索面板、文件拖放路由、工具间一键跳转、收藏夹与最近使用记录。
 
-## 构建与检查 / Build & Check
+## 内置工具（26 个 / Built-in Tools）
+
+| 分类 | 工具 |
+|---|---|
+| **转换器 Converters** | JSON ↔ YAML、时间戳转换（多时区）、进制转换（任意精度）、Cron 解析 |
+| **编码 / 解码 Encoders** | Base64 文本（含二进制十六进制预览）、Base64 图片（PNG/JPEG 预览）、URL 编解码与解析、HTML 实体、GZip 压缩、JWT 调试器（解码 / HS256·384·512 验签 / 编码）、二维码生成（PNG 导出）、字符串转义（JSON/C-JS/Unicode/SQL） |
+| **格式化 Formatters** | JSON 格式化（含原生树视图）、SQL 格式化、XML 格式化 |
+| **生成器 Generators** | 哈希 / 校验和 & HMAC（支持大文件后台流式计算与期望值比对）、UUID / ULID 生成与解析、Lorem Ipsum（拉丁/中文假文）、强密码生成（CSPRNG + 熵强度评估） |
+| **图形 Graphics** | 颜色转换（拾色器、HEX/RGB/HSL/HSV/CMYK、WCAG 对比度、10 阶明暗色板） |
+| **测试器 Testers** | 正则测试（实时高亮、捕获分组表、模板替换）、JSONPath 测试（RFC 9535） |
+| **文本 Text** | 文本工具（10 种大小写、9 种行操作、全半角、实时字数统计）、文本对比（行/词/字符级高亮）、列表比较（差/交/并集）、Markdown 原生预览 |
+
+## 快捷键 / Shortcuts
+
+| 快捷键 | 功能 |
+|---|---|
+| `Ctrl+K` | 打开全局快速搜索面板 |
+| `Ctrl+,` | 打开设置 |
+| `Alt+Home` | 返回主页 |
+| `Ctrl+Shift+C` | 复制当前工具主输出 |
+| `Ctrl+Shift+T` | 切换窗口置顶 |
+
+## 构建与打包 / Build & Packaging
 
 环境要求：Rust 1.89+（Windows 10/11）。
 
@@ -17,23 +39,25 @@
 # 调试运行
 cargo run -p featherkit
 
-# 发布运行
+# 发布模式运行
 cargo run -p featherkit --release
 
-# 完整质量门检查（fmt / clippy / test / build --release）
+# 运行完整质量门（fmt / clippy / test / build --release）
 .\scripts\check.ps1
+
+# 打包 Windows NSIS 安装程序（需先安装 cargo install cargo-packager --locked）
+cargo packager --release -p featherkit --formats nsis
 ```
 
-## 文档 / Docs
+## 文档 / Documentation
 
 - 开发规范：[AGENTS.md](AGENTS.md)
-- 实施计划与路线图：[docs/PLAN.md](docs/PLAN.md)
+- 实施计划与验收清单：[docs/PLAN.md](docs/PLAN.md)
+- 变更日志：[CHANGELOG.md](CHANGELOG.md)
+- 第三方许可声明：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
-## 致谢 / Acknowledgements
+## 致谢与许可 / Acknowledgements & License
 
 - 灵感与功能参考：[DevToys](https://devtoys.app)
 - 界面框架：[CPUI](https://cpui.io)
-
-## 许可 / License
-
-[MIT](LICENSE)
+- 开源许可：[MIT License](LICENSE)

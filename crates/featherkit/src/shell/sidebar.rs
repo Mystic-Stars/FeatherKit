@@ -1,11 +1,21 @@
 //! Left navigation sidebar with search, favorites, recent tools, and category groups.
 
-use cpui::{IconName, Key, Ui, t};
+use std::sync::OnceLock;
+
+use cpui::{Bitmap, IconName, Key, Ui, t};
 
 use crate::app::Page;
 use crate::i18n;
 use crate::registry::{Category, ToolId, meta, search, tools_in};
 use crate::settings::Settings;
+
+const BRAND_ICON_PNG: &[u8] = include_bytes!("../../../../assets/icons/window.png");
+
+fn brand_icon() -> Option<&'static Bitmap> {
+    static ICON: OnceLock<Option<Bitmap>> = OnceLock::new();
+    ICON.get_or_init(|| Bitmap::from_png(BRAND_ICON_PNG).ok())
+        .as_ref()
+}
 
 /// Draws the left navigation sidebar.
 pub fn show(
@@ -28,14 +38,18 @@ pub fn show(
             .gap(10)
             .items_center()
             .children(|ui| {
-                ui.row()
-                    .size(26, 26)
-                    .center()
-                    .bg(t.accent)
-                    .rounded_md()
-                    .children(|ui| {
-                        ui.icon(IconName::Sparkle).size(15).text_color(accent_fg);
-                    });
+                if let Some(bmp) = brand_icon() {
+                    ui.image(bmp).size(26, 26);
+                } else {
+                    ui.row()
+                        .size(26, 26)
+                        .center()
+                        .bg(t.accent)
+                        .rounded_md()
+                        .children(|ui| {
+                            ui.icon(IconName::Sparkle).size(15).text_color(accent_fg);
+                        });
+                }
                 ui.text(t!("app-title")).font_semibold();
             });
 

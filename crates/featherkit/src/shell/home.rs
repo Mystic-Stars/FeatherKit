@@ -110,7 +110,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &Settings, detect: &DetectState) -> HomeE
                     ui.icon(IconName::Star).size(16).text_color(t.accent);
                     ui.text(t!("app-favorites")).font_semibold();
                 });
-                ui.grid(220).gap(12).children(|ui| {
+                ui.grid(220).gap(12).items_stretch().children(|ui| {
                     for &id in &settings.favorites {
                         let m = meta(id);
                         ui.key(("home-fav", id), |ui| {
@@ -155,7 +155,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &Settings, detect: &DetectState) -> HomeE
         for &cat in Category::ALL {
             ui.column().w_fill().gap(10).children(|ui| {
                 ui.text(i18n::msg(cat.label_id())).font_semibold();
-                ui.grid(220).gap(12).children(|ui| {
+                ui.grid(220).gap(12).items_stretch().children(|ui| {
                     for item in tools_in(cat) {
                         ui.key(("home-cat", item.id), |ui| {
                             if tool_card(ui, item, settings.is_favorite(item.id)) {
