@@ -13,5 +13,6 @@ pub mod generate;
 pub mod graphic;
 pub mod testers;
 pub mod text;
+pub mod update;
 
 pub use error::{CoreError, CoreResult};

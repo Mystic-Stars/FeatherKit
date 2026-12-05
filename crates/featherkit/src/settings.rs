@@ -80,6 +80,10 @@ pub struct Settings {
     pub welcome_shown: bool,
     /// Sidebar categories folded by the user, stored as their stable label ids.
     pub collapsed_categories: Vec<String>,
+    /// Opt-in startup check against GitHub Releases (disabled by default to stay 100% offline).
+    pub check_updates_on_startup: bool,
+    /// Release version tag the user explicitly chose to skip during silent startup checks.
+    pub skipped_version: Option<String>,
 }
 
 impl Default for Settings {
@@ -102,6 +106,8 @@ impl Default for Settings {
             last_page: None,
             welcome_shown: false,
             collapsed_categories: Vec::new(),
+            check_updates_on_startup: false,
+            skipped_version: None,
         }
     }
 }
@@ -313,5 +319,7 @@ mod tests {
         assert!(!s.use_system_titlebar);
         assert!(!s.sidebar_collapsed);
         assert!(!s.welcome_shown);
+        assert!(!s.check_updates_on_startup);
+        assert_eq!(s.skipped_version, None);
     }
 }

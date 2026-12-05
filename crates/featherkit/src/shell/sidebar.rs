@@ -34,11 +34,12 @@ pub fn show(
     page: &mut Page,
     settings: &Settings,
     show_brand_header: bool,
+    has_update: bool,
 ) -> SidebarEvents {
     if settings.sidebar_collapsed {
-        show_collapsed(ui, page, settings, show_brand_header)
+        show_collapsed(ui, page, settings, show_brand_header, has_update)
     } else {
-        show_expanded(ui, page, settings, show_brand_header)
+        show_expanded(ui, page, settings, show_brand_header, has_update)
     }
 }
 
@@ -47,6 +48,7 @@ fn show_expanded(
     page: &mut Page,
     settings: &Settings,
     show_brand_header: bool,
+    has_update: bool,
 ) -> SidebarEvents {
     let mut ev = SidebarEvents::default();
     let t = ui.theme();
@@ -142,7 +144,8 @@ fn show_expanded(
         // Footer: Settings
         ui.separator();
         ui.sidebar_item(page, Page::Settings, t!("app-settings"))
-            .icon(IconName::Settings);
+            .icon(IconName::Settings)
+            .when(has_update, |item| item.badge(t!("update-sidebar-badge")));
     });
 
     ev
@@ -153,6 +156,7 @@ fn show_collapsed(
     page: &mut Page,
     settings: &Settings,
     show_brand_header: bool,
+    has_update: bool,
 ) -> SidebarEvents {
     let mut ev = SidebarEvents::default();
     let t = ui.theme();
@@ -246,10 +250,15 @@ fn show_collapsed(
 
             // Footer: Settings
             ui.separator();
+            let settings_label = if has_update {
+                format!("{} ({})", t!("app-settings"), t!("update-sidebar-badge"))
+            } else {
+                t!("app-settings").to_string()
+            };
             if rail_icon_button(
                 ui,
                 IconName::Settings,
-                t!("app-settings"),
+                settings_label,
                 *page == Page::Settings,
             ) {
                 *page = Page::Settings;

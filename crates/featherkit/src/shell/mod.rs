@@ -10,6 +10,7 @@ pub mod home;
 pub mod settings_page;
 pub mod sidebar;
 pub mod titlebar;
+pub mod update_dialog;
 pub mod welcome;
 pub mod window_chrome;
 

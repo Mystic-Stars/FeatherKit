@@ -36,11 +36,38 @@ fn render_all_pages(width: f32, height: f32, appearance: AppearancePref, collaps
         ctx.frame(&mut target, &mut app);
     }
 
-    // Settings (including system titlebar mode check)
+    // Settings (including system titlebar mode check and update states)
     app.set_page(Page::Settings);
     for _ in 0..3 {
         ctx.frame(&mut target, &mut app);
     }
+    let sample_release = featherkit_core::update::ReleaseInfo {
+        tag_name: "v0.2.0".into(),
+        version: featherkit_core::update::Version::parse("0.2.0").unwrap(),
+        name: "FeatherKit v0.2.0".into(),
+        body: "## Highlights\n- Faster startup\n- GitHub Releases updater".into(),
+        html_url: featherkit_core::update::GITHUB_LATEST_RELEASE_URL.into(),
+        published_at: "2026-12-06T00:00:00Z".into(),
+        prerelease: false,
+        draft: false,
+        assets: vec![featherkit_core::update::ReleaseAsset {
+            name: "FeatherKit-0.2.0-windows-x64-portable.exe".into(),
+            download_url: "https://github.com/Mystic-Stars/FeatherKit/releases/download/v0.2.0/FeatherKit-0.2.0-windows-x64-portable.exe".into(),
+            size: 5_242_880,
+        }],
+    };
+    let sample_plan = featherkit_core::update::select_windows_asset(
+        &sample_release,
+        featherkit_core::update::InstallKind::Portable,
+    );
+    app.set_update_state_for_test(featherkit::updater::UpdateState::Available {
+        release: Box::new(sample_release),
+        plan: sample_plan,
+    });
+    for _ in 0..2 {
+        ctx.frame(&mut target, &mut app);
+    }
+    app.set_update_state_for_test(featherkit::updater::UpdateState::Idle);
     app.settings_mut().use_system_titlebar = true;
     for _ in 0..2 {
         ctx.frame(&mut target, &mut app);
@@ -233,6 +260,40 @@ fn capture_visual_audit_screenshots_if_requested() {
         AppearancePref::Light,
         &|app| {
             app.set_page(Page::Home);
+        },
+    );
+
+    capture(
+        "09_settings_updates_light_zh.png",
+        1200.0,
+        1520.0,
+        "zh-CN",
+        AppearancePref::Light,
+        &|app| {
+            let release = featherkit_core::update::ReleaseInfo {
+                tag_name: "v0.2.0".into(),
+                version: featherkit_core::update::Version::parse("0.2.0").unwrap(),
+                name: "FeatherKit v0.2.0".into(),
+                body: "## 新增\n- 应用内 GitHub Releases 更新检查与校验".into(),
+                html_url: featherkit_core::update::GITHUB_LATEST_RELEASE_URL.into(),
+                published_at: "2026-12-06T00:00:00Z".into(),
+                prerelease: false,
+                draft: false,
+                assets: vec![featherkit_core::update::ReleaseAsset {
+                    name: "FeatherKit-0.2.0-windows-x64-portable.exe".into(),
+                    download_url: "https://github.com/Mystic-Stars/FeatherKit/releases/download/v0.2.0/FeatherKit-0.2.0-windows-x64-portable.exe".into(),
+                    size: 4_500_000,
+                }],
+            };
+            let plan = featherkit_core::update::select_windows_asset(
+                &release,
+                featherkit_core::update::InstallKind::Portable,
+            );
+            app.set_update_state_for_test(featherkit::updater::UpdateState::Available {
+                release: Box::new(release),
+                plan,
+            });
+            app.set_page(Page::Settings);
         },
     );
 }

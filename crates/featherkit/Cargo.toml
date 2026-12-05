@@ -6,6 +6,8 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 description.workspace = true
+repository.workspace = true
+homepage.workspace = true
 
 [dependencies]
 featherkit-core.workspace = true
@@ -20,6 +22,7 @@ windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
+    "Win32_Networking_WinHttp",
     "Win32_System_Threading",
     "Win32_UI_Controls",
     "Win32_UI_Shell",
@@ -45,6 +48,11 @@ icons = [
     "../../assets/icons/icon.ico",
 ]
 before-packaging-command = "cargo build --release -p featherkit"
+out-dir = "../../target/release"
+
+[[package.metadata.packager.binaries]]
+path = "featherkit"
+main = true
 
 [package.metadata.packager.nsis]
 install-mode = "currentUser"

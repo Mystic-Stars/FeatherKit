@@ -10,6 +10,11 @@ rust-version = "1.89"
 license = "MIT"
 authors = ["FeatherKit Contributors"]
 description = "A lightweight, offline developer toolkit built with Rust and CPUI."
+repository = "https://github.com/Mystic-Stars/FeatherKit"
+homepage = "https://github.com/Mystic-Stars/FeatherKit"
+readme = "README.md"
+keywords = ["developer-tools", "offline", "toolkit", "cpui", "desktop"]
+categories = ["development-tools", "gui"]
 
 [workspace.dependencies]
 featherkit-core = { path = "crates/featherkit-core" }

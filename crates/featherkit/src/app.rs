@@ -11,10 +11,11 @@ use crate::i18n;
 use crate::registry::{ToolId, meta};
 use crate::settings::{SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, Settings};
 use crate::shell::{
-    dialogs, header, home, settings_page, sidebar, titlebar, welcome, window_chrome,
+    dialogs, header, home, settings_page, sidebar, titlebar, update_dialog, welcome, window_chrome,
 };
 use crate::theme;
 use crate::tools::{self, Tool, ToolCx};
+use crate::updater::{self, ApplyOutcome, UpdateEvent, UpdateManager};
 use crate::widgets;
 
 /// Vertical padding of the scrollable tool body.
@@ -45,6 +46,7 @@ pub struct FeatherKit {
     detect: home::DetectState,
     pending_nav: Option<(ToolId, String)>,
     pending_recent: Option<(ToolId, Instant)>,
+    updater: UpdateManager,
     first_frame: bool,
 }
 
@@ -72,6 +74,7 @@ impl FeatherKit {
             detect: home::DetectState::default(),
             pending_nav: None,
             pending_recent: None,
+            updater: UpdateManager::default(),
             first_frame: true,
         }
     }
@@ -92,6 +95,7 @@ impl FeatherKit {
             detect: home::DetectState::default(),
             pending_nav: None,
             pending_recent: None,
+            updater: UpdateManager::default(),
             first_frame: true,
         }
     }
@@ -104,6 +108,12 @@ impl FeatherKit {
     /// Returns a mutable reference to settings (used by automated tests).
     pub fn settings_mut(&mut self) -> &mut Settings {
         &mut self.settings
+    }
+
+    /// Injects an updater state directly (used by automated offscreen UI tests).
+    #[doc(hidden)]
+    pub fn set_update_state_for_test(&mut self, state: updater::UpdateState) {
+        self.updater.set_state_for_test(state);
     }
 
     /// Opens a tool and passes sample text into it (used by automated tests).
@@ -162,9 +172,31 @@ impl FeatherKit {
         }
         if !self.headless {
             window_chrome::attach_and_apply(!self.settings.use_system_titlebar);
+            updater::cleanup_old_binary();
+            if self.settings.check_updates_on_startup {
+                self.updater.start_check(ui, false);
+            }
         }
         if self.settings.smart_detect && self.settings.detect_on_startup {
             self.run_clipboard_detection(ui, false);
+        }
+    }
+
+    fn apply_ready_update(&mut self, ui: &mut Ui<'_>) {
+        match self.updater.apply_ready() {
+            Ok(ApplyOutcome::RestartRequired) => {
+                ui.close_dialog(update_dialog::UPDATE_DIALOG);
+                ui.close_window();
+            }
+            Ok(ApplyOutcome::SavedToFolder(dir)) => {
+                ui.close_dialog(update_dialog::UPDATE_DIALOG);
+                ui.toast(t!("update-toast-saved", dir = dir.display().to_string()))
+                    .success();
+                let _ = open::that(dir);
+            }
+            Err(err) => {
+                ui.toast(update_dialog::format_update_error(&err)).danger();
+            }
         }
     }
 
@@ -281,7 +313,7 @@ impl FeatherKit {
                 *home_events = home::show(ui, &self.settings, &self.detect);
             }
             Page::Settings => {
-                *settings_events = settings_page::show(ui, &mut self.settings);
+                *settings_events = settings_page::show(ui, &mut self.settings, &self.updater);
             }
             Page::Tool(id) => {
                 let info = meta(id);
@@ -322,6 +354,37 @@ impl App for FeatherKit {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         if self.first_frame {
             self.apply_startup(ui);
+        }
+
+        if let Some(event) = self.updater.poll(self.settings.skipped_version.as_deref()) {
+            match event {
+                UpdateEvent::UpToDate => {
+                    ui.toast(t!("update-toast-uptodate")).success();
+                }
+                UpdateEvent::Available { version, manual } => {
+                    if manual {
+                        ui.open_dialog(update_dialog::UPDATE_DIALOG);
+                    } else {
+                        ui.toast(t!("update-toast-available", version = version));
+                    }
+                }
+                UpdateEvent::CheckFailed { error } => {
+                    ui.toast(update_dialog::format_update_error(&error))
+                        .danger();
+                }
+                UpdateEvent::DownloadReady { version } => {
+                    ui.toast(t!("update-toast-ready", version = version))
+                        .success();
+                }
+                UpdateEvent::DownloadFailed { error } => {
+                    if error == updater::UpdateError::Cancelled {
+                        ui.toast(t!("update-toast-cancelled"));
+                    } else {
+                        ui.toast(update_dialog::format_update_error(&error))
+                            .danger();
+                    }
+                }
+            }
         }
 
         let onboarding = !self.settings.welcome_shown;
@@ -408,11 +471,20 @@ impl App for FeatherKit {
 
             let show_brand_header = !use_custom_titlebar;
             let show_header_pin = !use_custom_titlebar;
+            let has_update = self
+                .updater
+                .badge_version(self.settings.skipped_version.as_deref())
+                .is_some();
 
             if self.settings.sidebar_collapsed {
                 ui.row().fill().children(|ui| {
-                    sidebar_events =
-                        sidebar::show(ui, &mut self.page, &self.settings, show_brand_header);
+                    sidebar_events = sidebar::show(
+                        ui,
+                        &mut self.page,
+                        &self.settings,
+                        show_brand_header,
+                        has_update,
+                    );
                     ui.column().w(1).h_fill().bg(border_color).children(|_| {});
                     ui.column().fill().children(|ui| {
                         self.show_content(
@@ -431,8 +503,13 @@ impl App for FeatherKit {
                     .min(SIDEBAR_MIN_WIDTH)
                     .max(SIDEBAR_MAX_WIDTH)
                     .first(|ui| {
-                        sidebar_events =
-                            sidebar::show(ui, &mut self.page, &self.settings, show_brand_header);
+                        sidebar_events = sidebar::show(
+                            ui,
+                            &mut self.page,
+                            &self.settings,
+                            show_brand_header,
+                            has_update,
+                        );
                     })
                     .second(|ui| {
                         self.show_content(
@@ -556,6 +633,15 @@ impl App for FeatherKit {
             self.settings.welcome_shown = false;
             self.settings_dirty = true;
         }
+        if settings_events.check_updates {
+            self.updater.start_check(ui, true);
+        }
+        if settings_events.open_update_dialog {
+            ui.open_dialog(update_dialog::UPDATE_DIALOG);
+        }
+        if settings_events.apply_update {
+            self.apply_ready_update(ui);
+        }
 
         // Cross-tool navigation requests
         if let Some((target_id, payload)) = self.pending_nav.take() {
@@ -568,6 +654,28 @@ impl App for FeatherKit {
                 dialogs::quick_search_dialog(ui, &mut self.quick_search, &self.settings)
         {
             self.open_tool(id, None);
+        }
+
+        // Software update modal dialog
+        if !onboarding && let Some(action) = update_dialog::show(ui, &self.updater) {
+            match action {
+                update_dialog::UpdateDialogAction::StartDownload => {
+                    self.updater.start_download(ui);
+                }
+                update_dialog::UpdateDialogAction::CancelDownload => {
+                    self.updater.cancel_download();
+                }
+                update_dialog::UpdateDialogAction::ApplyReady => {
+                    self.apply_ready_update(ui);
+                }
+                update_dialog::UpdateDialogAction::SkipVersion(tag) => {
+                    self.settings.skipped_version = Some(tag);
+                    self.settings_dirty = true;
+                }
+                update_dialog::UpdateDialogAction::OpenUrl(url) => {
+                    let _ = open::that(url);
+                }
+            }
         }
 
         // File drop hover overlay

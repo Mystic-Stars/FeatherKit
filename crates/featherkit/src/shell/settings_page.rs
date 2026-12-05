@@ -1,10 +1,12 @@
 //! Settings screen covering Appearance, Language, Behavior, Data, and About.
 
 use cpui::{Appearance, IconName, Ui, t};
+use featherkit_core::update::{GITHUB_RELEASES_URL, GITHUB_REPO_URL};
 
 use crate::settings::{AppearancePref, Settings};
-use crate::shell::{header, window_chrome};
+use crate::shell::{header, update_dialog, window_chrome};
 use crate::theme;
+use crate::updater::{DownloadPhase, UpdateManager, UpdateState};
 use crate::widgets as w;
 
 /// Events emitted by the Settings page.
@@ -16,6 +18,12 @@ pub struct SettingsEvents {
     pub chrome_changed: bool,
     /// User asked to view the first-start onboarding screen again.
     pub replay_welcome: bool,
+    /// User clicked "Check Now" to query GitHub Releases.
+    pub check_updates: bool,
+    /// User clicked "View Update" or "View Progress" to open the update modal.
+    pub open_update_dialog: bool,
+    /// User clicked "Install & Restart" after an update finished downloading.
+    pub apply_update: bool,
 }
 
 /// Resolves the system's preferred supported language tag (`zh-CN` or `en-US`).
@@ -33,7 +41,7 @@ pub fn resolve_system_language() -> &'static str {
 }
 
 /// Draws the full Settings page and returns emitted interaction events.
-pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
+pub fn show(ui: &mut Ui<'_>, settings: &mut Settings, updater: &UpdateManager) -> SettingsEvents {
     let mut ev = SettingsEvents::default();
     let mut retheme = false;
 
@@ -288,7 +296,152 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
                 );
             });
 
-            // 5. About
+            // 5. Software Updates (GitHub Releases)
+            w::group_section(ui, t!("settings-sec-updates"), |ui| {
+                let version = env!("CARGO_PKG_VERSION");
+                let status_desc = match updater.state() {
+                    UpdateState::Idle => {
+                        t!("settings-update-desc-idle", version = version).to_string()
+                    }
+                    UpdateState::Checking { .. } => t!("settings-update-desc-checking").to_string(),
+                    UpdateState::UpToDate { latest } => t!(
+                        "settings-update-desc-uptodate",
+                        version = latest.to_string()
+                    )
+                    .to_string(),
+                    UpdateState::Available { release, .. } => t!(
+                        "settings-update-desc-available",
+                        version = release.tag_name.as_str()
+                    )
+                    .to_string(),
+                    UpdateState::Downloading {
+                        release, progress, ..
+                    } => match progress.phase {
+                        DownloadPhase::Downloading => t!(
+                            "settings-update-desc-downloading",
+                            version = release.tag_name.as_str()
+                        )
+                        .to_string(),
+                        DownloadPhase::Verifying => t!(
+                            "settings-update-desc-verifying",
+                            version = release.tag_name.as_str()
+                        )
+                        .to_string(),
+                    },
+                    UpdateState::Ready { release, .. } => t!(
+                        "settings-update-desc-ready",
+                        version = release.tag_name.as_str()
+                    )
+                    .to_string(),
+                    UpdateState::Error { error, .. } => update_dialog::format_update_error(error),
+                };
+
+                w::option_row(
+                    ui,
+                    IconName::Download,
+                    t!("settings-update-title"),
+                    Some(status_desc),
+                    |ui| match updater.state() {
+                        UpdateState::Available { .. } => {
+                            if ui
+                                .button(t!("settings-update-view"))
+                                .primary()
+                                .small()
+                                .icon(IconName::Download)
+                                .clicked()
+                            {
+                                ev.open_update_dialog = true;
+                            }
+                            if ui
+                                .button(t!("settings-update-check"))
+                                .ghost()
+                                .small()
+                                .icon(IconName::Refresh)
+                                .icon_only()
+                                .tooltip(t!("settings-update-check"))
+                                .clicked()
+                            {
+                                ev.check_updates = true;
+                            }
+                        }
+                        UpdateState::Downloading { .. } => {
+                            if ui
+                                .button(t!("settings-update-progress"))
+                                .outline()
+                                .small()
+                                .loading(true)
+                                .clicked()
+                            {
+                                ev.open_update_dialog = true;
+                            }
+                        }
+                        UpdateState::Ready { .. } => {
+                            if ui
+                                .button(t!("settings-update-install"))
+                                .primary()
+                                .small()
+                                .icon(IconName::Rocket)
+                                .clicked()
+                            {
+                                ev.apply_update = true;
+                            }
+                        }
+                        UpdateState::Error {
+                            release: Some(_), ..
+                        } => {
+                            if ui
+                                .button(t!("settings-update-view"))
+                                .outline()
+                                .small()
+                                .icon(IconName::Download)
+                                .clicked()
+                            {
+                                ev.open_update_dialog = true;
+                            }
+                            if ui
+                                .button(t!("settings-update-check"))
+                                .ghost()
+                                .small()
+                                .icon(IconName::Refresh)
+                                .icon_only()
+                                .tooltip(t!("settings-update-check"))
+                                .clicked()
+                            {
+                                ev.check_updates = true;
+                            }
+                        }
+                        _ => {
+                            if ui
+                                .button(t!("settings-update-check"))
+                                .outline()
+                                .small()
+                                .icon(IconName::Refresh)
+                                .loading(updater.is_checking())
+                                .clicked()
+                            {
+                                ev.check_updates = true;
+                            }
+                        }
+                    },
+                );
+
+                w::option_row(
+                    ui,
+                    IconName::Sync,
+                    t!("settings-update-startup"),
+                    Some(t!("settings-update-startup-desc")),
+                    |ui| {
+                        if ui
+                            .switch(&mut settings.check_updates_on_startup, "")
+                            .changed()
+                        {
+                            ev.changed = true;
+                        }
+                    },
+                );
+            });
+
+            // 6. About
             w::group_section(ui, t!("settings-sec-about"), |ui| {
                 let version = env!("CARGO_PKG_VERSION");
                 let about_text = format!("FeatherKit v{version}");
@@ -298,6 +451,24 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
                     t!("app-title"),
                     Some(t!("settings-about-version", version = version)),
                     |ui| {
+                        if ui
+                            .button(t!("settings-link-github"))
+                            .link()
+                            .small()
+                            .icon_end(IconName::ExternalLink)
+                            .clicked()
+                        {
+                            let _ = open::that(GITHUB_REPO_URL);
+                        }
+                        if ui
+                            .button(t!("settings-link-releases"))
+                            .link()
+                            .small()
+                            .icon_end(IconName::ExternalLink)
+                            .clicked()
+                        {
+                            let _ = open::that(GITHUB_RELEASES_URL);
+                        }
                         w::copy_button(ui, &about_text);
                     },
                 );
