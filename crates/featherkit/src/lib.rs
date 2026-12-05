@@ -1,23 +1,13 @@
-//! FeatherKit GUI crate (CPUI 0.1.3).
+//! FeatherKit GUI crate built on CPUI 0.1.3.
 
-use cpui::{App, Ui};
+pub mod actions;
+pub mod app;
+pub mod i18n;
+pub mod registry;
+pub mod settings;
+pub mod shell;
+pub mod theme;
+pub mod tools;
+pub mod widgets;
 
-/// Top-level FeatherKit application state.
-#[derive(Default)]
-pub struct FeatherKit;
-
-impl FeatherKit {
-    /// Creates an application instance suitable for offscreen tests.
-    pub fn for_test() -> Self {
-        Self
-    }
-}
-
-impl App for FeatherKit {
-    fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.column().fill().center().gap(12).children(|ui| {
-            ui.title("FeatherKit");
-            ui.text("Lightweight developer toolkit").muted();
-        });
-    }
-}
+pub use app::{FeatherKit, Page};

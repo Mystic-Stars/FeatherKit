@@ -1,0 +1,280 @@
+//! Application settings model and tolerant TOML persistence.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use cpui::Appearance;
+use serde::{Deserialize, Serialize};
+
+use crate::registry::ToolId;
+use crate::theme::AccentPreset;
+
+/// Maximum number of recently used tools retained.
+pub const MAX_RECENT_TOOLS: usize = 6;
+/// Default sidebar width in logical pixels.
+pub const DEFAULT_SIDEBAR_WIDTH: f32 = 248.0;
+/// Allowed sidebar width bounds.
+pub const SIDEBAR_MIN_WIDTH: f32 = 208.0;
+pub const SIDEBAR_MAX_WIDTH: f32 = 320.0;
+
+/// User theme appearance preference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AppearancePref {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl From<AppearancePref> for Appearance {
+    fn from(pref: AppearancePref) -> Self {
+        match pref {
+            AppearancePref::System => Appearance::System,
+            AppearancePref::Light => Appearance::Light,
+            AppearancePref::Dark => Appearance::Dark,
+        }
+    }
+}
+
+/// Persistent application settings stored in `%APPDATA%\FeatherKit\settings.toml`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Language tag override (`Some("en-US")`, `Some("zh-CN")`), or `None` for system language.
+    pub language: Option<String>,
+    /// System / Light / Dark appearance.
+    pub appearance: AppearancePref,
+    /// Brand accent preset.
+    pub accent: AccentPreset,
+    /// Base body font size (12.0..=18.0).
+    pub font_size: f32,
+    /// Compact control density.
+    pub compact: bool,
+    /// Enable clipboard smart detection.
+    pub smart_detect: bool,
+    /// Run smart detection once on startup.
+    pub detect_on_startup: bool,
+    /// Show recently used tools in sidebar and home page.
+    pub show_recent: bool,
+    /// Keep window above other windows.
+    pub always_on_top: bool,
+    /// Pinned favorite tools.
+    #[serde(with = "tolerant_tool_vec")]
+    pub favorites: Vec<ToolId>,
+    /// Recently opened tools, most recent first.
+    #[serde(with = "tolerant_tool_vec")]
+    pub recent: Vec<ToolId>,
+    /// Saved sidebar width.
+    pub sidebar_width: f32,
+    /// Last opened tool (restored on launch).
+    #[serde(with = "tolerant_tool_opt")]
+    pub last_page: Option<ToolId>,
+    /// Whether the first-start welcome dialog has already been shown.
+    pub welcome_shown: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            language: None,
+            appearance: AppearancePref::System,
+            accent: AccentPreset::Indigo,
+            font_size: 14.0,
+            compact: false,
+            smart_detect: true,
+            detect_on_startup: true,
+            show_recent: true,
+            always_on_top: false,
+            favorites: Vec::new(),
+            recent: Vec::new(),
+            sidebar_width: DEFAULT_SIDEBAR_WIDTH,
+            last_page: None,
+            welcome_shown: false,
+        }
+    }
+}
+
+impl Settings {
+    /// Returns in-memory settings for automated tests (welcome already dismissed).
+    pub fn for_test() -> Self {
+        Self {
+            smart_detect: false,
+            detect_on_startup: false,
+            welcome_shown: true,
+            ..Self::default()
+        }
+    }
+
+    /// Returns the platform configuration directory for FeatherKit.
+    pub fn config_dir() -> Option<PathBuf> {
+        dirs::config_dir().map(|dir| dir.join("FeatherKit"))
+    }
+
+    /// Returns the full path to `settings.toml`.
+    pub fn default_path() -> Option<PathBuf> {
+        Self::config_dir().map(|dir| dir.join("settings.toml"))
+    }
+
+    /// Loads settings from the default location, falling back to defaults on any error.
+    pub fn load_default() -> (Self, Option<PathBuf>) {
+        let Some(path) = Self::default_path() else {
+            return (Self::default(), None);
+        };
+        let settings = Self::load_from(&path).unwrap_or_default();
+        (settings, Some(path))
+    }
+
+    /// Loads settings from `path`.
+    pub fn load_from(path: &Path) -> Option<Self> {
+        let content = fs::read_to_string(path).ok()?;
+        let mut settings: Self = toml::from_str(&content).ok()?;
+        settings.sanitize();
+        Some(settings)
+    }
+
+    /// Saves settings atomically (write `.tmp` then rename).
+    pub fn save_to(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let encoded = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
+        let tmp = path.with_extension("toml.tmp");
+        fs::write(&tmp, encoded)?;
+        if path.exists() {
+            let _ = fs::remove_file(path);
+        }
+        fs::rename(&tmp, path)
+    }
+
+    /// Clamps numeric fields and deduplicates lists.
+    pub fn sanitize(&mut self) {
+        self.font_size = self.font_size.clamp(12.0, 18.0);
+        self.sidebar_width = self
+            .sidebar_width
+            .clamp(SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH);
+        dedup_in_place(&mut self.favorites);
+        dedup_in_place(&mut self.recent);
+        self.recent.truncate(MAX_RECENT_TOOLS);
+    }
+
+    /// Returns whether `id` is pinned as a favorite.
+    pub fn is_favorite(&self, id: ToolId) -> bool {
+        self.favorites.contains(&id)
+    }
+
+    /// Toggles `id` in `favorites` and returns the new favorite state.
+    pub fn toggle_favorite(&mut self, id: ToolId) -> bool {
+        if let Some(pos) = self.favorites.iter().position(|&item| item == id) {
+            self.favorites.remove(pos);
+            false
+        } else {
+            self.favorites.push(id);
+            true
+        }
+    }
+
+    /// Moves `id` to the front of `recent`, keeping at most [`MAX_RECENT_TOOLS`].
+    pub fn push_recent(&mut self, id: ToolId) {
+        self.recent.retain(|&item| item != id);
+        self.recent.insert(0, id);
+        self.recent.truncate(MAX_RECENT_TOOLS);
+    }
+}
+
+fn dedup_in_place(items: &mut Vec<ToolId>) {
+    let mut seen = Vec::with_capacity(items.len());
+    items.retain(|&item| {
+        if seen.contains(&item) {
+            false
+        } else {
+            seen.push(item);
+            true
+        }
+    });
+}
+
+mod tolerant_tool_vec {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use crate::registry::ToolId;
+
+    pub fn serialize<S: Serializer>(tools: &[ToolId], serializer: S) -> Result<S::Ok, S::Error> {
+        let keys: Vec<&'static str> = tools.iter().map(|t| t.key()).collect();
+        keys.serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<ToolId>, D::Error> {
+        let keys = Vec::<String>::deserialize(deserializer)?;
+        Ok(keys
+            .into_iter()
+            .filter_map(|k| ToolId::from_key(&k))
+            .collect())
+    }
+}
+
+mod tolerant_tool_opt {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use crate::registry::ToolId;
+
+    pub fn serialize<S: Serializer>(
+        tool: &Option<ToolId>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        tool.map(ToolId::key).serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<ToolId>, D::Error> {
+        let key = Option::<String>::deserialize(deserializer)?;
+        Ok(key.and_then(|k| ToolId::from_key(&k)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_tool_ids_are_ignored_gracefully() {
+        let raw = r#"
+            font_size = 24.0
+            favorites = ["base64-text", "future-tool-v99"]
+            recent = ["jwt", "unknown"]
+            last_page = "does-not-exist"
+        "#;
+        let mut s: Settings = toml::from_str(raw).unwrap();
+        s.sanitize();
+        assert_eq!(s.font_size, 18.0);
+        assert_eq!(s.favorites, vec![ToolId::Base64Text]);
+        assert_eq!(s.recent, vec![ToolId::Jwt]);
+        assert_eq!(s.last_page, None);
+    }
+
+    #[test]
+    fn recent_and_favorites_behavior() {
+        let mut s = Settings::default();
+        assert!(s.toggle_favorite(ToolId::Jwt));
+        assert!(s.is_favorite(ToolId::Jwt));
+        assert!(!s.toggle_favorite(ToolId::Jwt));
+        assert!(!s.is_favorite(ToolId::Jwt));
+
+        for id in [
+            ToolId::JsonFormatter,
+            ToolId::Jwt,
+            ToolId::Hash,
+            ToolId::Uuid,
+            ToolId::Url,
+            ToolId::Html,
+            ToolId::Cron,
+        ] {
+            s.push_recent(id);
+        }
+        assert_eq!(s.recent.len(), MAX_RECENT_TOOLS);
+        assert_eq!(s.recent[0], ToolId::Cron);
+    }
+}

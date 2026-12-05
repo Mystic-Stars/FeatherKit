@@ -135,15 +135,15 @@
 - [x] 0.5 `scripts/check.ps1` 质量门脚本通过并做初始提交
 
 ### Phase 1 — 外壳与基础设施
-- [ ] 1.1 `settings.rs`（load/save/默认值/`for_test`）+ `theme.rs`
-- [ ] 1.2 `i18n.rs` + `locales/{en-US,zh-CN}/{app,tools}.ftl` + `tests/i18n.rs`
-- [ ] 1.3 `registry.rs`：全部 `ToolId` 与 `TOOLS` 元数据、`search()`
-- [ ] 1.4 `actions.rs`：命令与默认 keymap
-- [ ] 1.5 `shell/{sidebar,header,home}.rs`
-- [ ] 1.6 `shell/settings_page.rs`：全设置项实时生效、持久化
-- [ ] 1.7 `widgets/*`：共享组合构件 + `Job<T>`
-- [ ] 1.8 样板工具 Base64 文本（core + UI + 单测）
-- [ ] 1.9 `tests/smoke.rs`：Home、Settings、全部工具 × 亮/暗 × 3 帧
+- [x] 1.1 `settings.rs`（load/save/默认值/`for_test`）+ `theme.rs`
+- [x] 1.2 `i18n.rs` + `locales/{en-US,zh-CN}/{app,tools}.ftl` + `tests/i18n.rs`
+- [x] 1.3 `registry.rs`：全部 `ToolId` 与 `TOOLS` 元数据、`search()`
+- [x] 1.4 `actions.rs`：命令与默认 keymap
+- [x] 1.5 `shell/{sidebar,header,home}.rs`
+- [x] 1.6 `shell/settings_page.rs`：全设置项实时生效、持久化
+- [x] 1.7 `widgets/*`：共享组合构件 + `Job<T>`
+- [x] 1.8 样板工具 Base64 文本（core + UI + 单测）
+- [x] 1.9 `tests/smoke.rs`：Home、Settings、全部工具 × 亮/暗 × 3 帧
 
 ### Phase 2 — 核心工具批次 A
 - [ ] JSON 格式化（含树视图）
