@@ -2,7 +2,8 @@
 
 use cpui::{IconName, Ui, t};
 use featherkit_core::format::json::{
-    JsonIndent, JsonNodeKind, JsonOptions, JsonTreeNode, build_json_tree, format_json, parse_json,
+    JsonIndent, JsonNodeKind, JsonOptions, JsonTreeNode, build_json_tree, filter_json_tree,
+    format_json, parse_json,
 };
 
 use crate::registry::ToolId;
@@ -34,6 +35,7 @@ pub struct JsonFormatterTool {
     input: String,
     output: String,
     tree: Option<(JsonTreeNode, bool)>,
+    tree_filter: String,
     selected_node: Option<usize>,
     error: Option<String>,
     dirty: bool,
@@ -121,13 +123,13 @@ fn render_tree_node(tree_ui: &mut cpui::TreeUi<'_, '_, usize>, node: &JsonTreeNo
     }
 }
 
-fn find_node_path(node: &JsonTreeNode, target: usize) -> Option<&str> {
+fn find_node(node: &JsonTreeNode, target: usize) -> Option<&JsonTreeNode> {
     if node.id == target {
-        return Some(&node.path);
+        return Some(node);
     }
     for child in &node.children {
-        if let Some(p) = find_node_path(child, target) {
-            return Some(p);
+        if let Some(found) = find_node(child, target) {
+            return Some(found);
         }
     }
     None
@@ -180,9 +182,17 @@ impl Tool for JsonFormatterTool {
                 {
                     this.dirty = true;
                 }
-                if let Some(target) =
-                    w::send_to_menu(ui, &[ToolId::JsonPath, ToolId::JsonYaml], has_valid)
-                {
+                if let Some(target) = w::send_to_menu(
+                    ui,
+                    &[
+                        ToolId::JsonPath,
+                        ToolId::JsonYaml,
+                        ToolId::JsonToml,
+                        ToolId::CsvJson,
+                        ToolId::JsonToCode,
+                    ],
+                    has_valid,
+                ) {
                     *cx.navigate = Some((target, this.output.clone()));
                 }
             },
@@ -216,12 +226,13 @@ impl Tool for JsonFormatterTool {
 
                 let draw_tree = |ui: &mut Ui<'_>,
                                  tree: &Option<(JsonTreeNode, bool)>,
+                                 filter: &mut String,
                                  selected: &mut Option<usize>,
                                  error: Option<&str>,
                                  tree_h: f32| {
                     ui.column().w_fill().gap(6).children(|ui| {
-                        let path = match (tree, *selected) {
-                            (Some((root, _)), Some(sel)) => find_node_path(root, sel),
+                        let selected_ref = match (tree, *selected) {
+                            (Some((root, _)), Some(sel)) => find_node(root, sel),
                             _ => None,
                         };
                         w::panel_header(
@@ -229,33 +240,76 @@ impl Tool for JsonFormatterTool {
                             t!("json-view-tree"),
                             |ui| {
                                 w::status_line(ui, valid, None);
-                                if let Some(path) = path {
-                                    ui.badge(path);
+                                if let Some(node) = selected_ref {
+                                    ui.badge(&node.path);
                                 }
                             },
                             |ui| {
-                                if let Some(path) = path {
-                                    w::copy_icon_button(ui, path);
+                                if let Some(node) = selected_ref {
+                                    if ui
+                                        .button(t!("json-tree-copy-path"))
+                                        .ghost()
+                                        .small()
+                                        .icon(IconName::Copy)
+                                        .icon_only()
+                                        .tooltip(t!("json-tree-copy-path"))
+                                        .clicked()
+                                    {
+                                        ui.copy_text(&node.path);
+                                        ui.toast(t!("common-copied")).success();
+                                    }
+                                    if ui
+                                        .button(t!("json-tree-copy-value"))
+                                        .ghost()
+                                        .small()
+                                        .icon(IconName::Braces)
+                                        .icon_only()
+                                        .tooltip(t!("json-tree-copy-value"))
+                                        .clicked()
+                                    {
+                                        ui.copy_text(&node.value_json);
+                                        ui.toast(t!("common-copied")).success();
+                                    }
                                 }
                             },
                         );
                         if let Some((root, truncated)) = tree {
+                            ui.text_input(filter)
+                                .icon(IconName::Search)
+                                .placeholder(t!("json-tree-search"))
+                                .clearable()
+                                .small()
+                                .w_fill();
                             if *truncated {
                                 ui.alert(t!("json-tree-truncated", limit = MAX_TREE_NODES))
                                     .warning();
                             }
+                            let filtered = filter_json_tree(root, filter);
                             let panel_bg = crate::theme::group_bg(&ui.theme());
-                            ui.scroll()
-                                .w_fill()
-                                .h(tree_h)
-                                .p(8)
-                                .bg(panel_bg)
-                                .rounded(crate::theme::RADIUS_PANEL)
-                                .children(|ui| {
-                                    ui.tree(selected).children(|tree_ui| {
-                                        render_tree_node(tree_ui, root, 0);
+                            let inner_h = (tree_h - 32.0).max(120.0);
+                            if let Some(ref view_root) = filtered {
+                                ui.scroll()
+                                    .w_fill()
+                                    .h(inner_h)
+                                    .p(8)
+                                    .bg(panel_bg)
+                                    .rounded(crate::theme::RADIUS_PANEL)
+                                    .children(|ui| {
+                                        ui.tree(selected).children(|tree_ui| {
+                                            render_tree_node(tree_ui, view_root, 0);
+                                        });
                                     });
-                                });
+                            } else {
+                                ui.column()
+                                    .w_fill()
+                                    .h(inner_h)
+                                    .center()
+                                    .bg(panel_bg)
+                                    .rounded(crate::theme::RADIUS_PANEL)
+                                    .children(|ui| {
+                                        ui.empty(t!("json-tree-no-match")).icon(IconName::Search);
+                                    });
+                            }
                         } else if let Some(err) = error {
                             ui.alert(err).title(t!("common-error")).danger();
                         } else {
@@ -291,6 +345,7 @@ impl Tool for JsonFormatterTool {
                                 draw_tree(
                                     ui,
                                     &self.tree,
+                                    &mut self.tree_filter,
                                     &mut self.selected_node,
                                     self.error.as_deref(),
                                     tree_h,
@@ -309,6 +364,7 @@ impl Tool for JsonFormatterTool {
                             draw_tree(
                                 ui,
                                 &self.tree,
+                                &mut self.tree_filter,
                                 &mut self.selected_node,
                                 self.error.as_deref(),
                                 tree_h,

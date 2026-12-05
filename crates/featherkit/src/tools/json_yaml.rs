@@ -119,8 +119,16 @@ impl Tool for JsonYamlTool {
                 }
                 let valid_json = !this.output.is_empty() && this.error.is_none();
                 if this.direction == Direction::YamlToJson
-                    && let Some(target) =
-                        w::send_to_menu(ui, &[ToolId::JsonFormatter, ToolId::JsonPath], valid_json)
+                    && let Some(target) = w::send_to_menu(
+                        ui,
+                        &[
+                            ToolId::JsonFormatter,
+                            ToolId::JsonToml,
+                            ToolId::JsonToCode,
+                            ToolId::JsonPath,
+                        ],
+                        valid_json,
+                    )
                 {
                     *cx.navigate = Some((target, this.output.clone()));
                 }

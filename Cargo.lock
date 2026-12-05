@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "featherkit"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cpui",
  "dirs",
@@ -963,7 +963,7 @@ dependencies = [
 
 [[package]]
 name = "featherkit-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64",
  "crc32fast",
@@ -992,6 +992,7 @@ dependencies = [
  "sha3",
  "similar",
  "sqlformat",
+ "toml",
  "ulid",
  "url",
  "uuid",

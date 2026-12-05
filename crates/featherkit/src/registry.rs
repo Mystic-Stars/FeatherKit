@@ -11,9 +11,13 @@ use crate::i18n;
 pub enum ToolId {
     // Converters
     JsonYaml,
+    JsonToml,
+    CsvJson,
     Timestamp,
     NumberBase,
     Cron,
+    IpCidr,
+    Chmod,
     // Encoders / Decoders
     Base64Text,
     Base64Image,
@@ -21,6 +25,7 @@ pub enum ToolId {
     Html,
     Gzip,
     Jwt,
+    CertInspector,
     Qr,
     Escape,
     // Formatters
@@ -32,8 +37,10 @@ pub enum ToolId {
     Uuid,
     Lorem,
     Password,
+    JsonToCode,
     // Graphics
     Color,
+    ColorBlindness,
     // Testers
     Regex,
     JsonPath,
@@ -49,15 +56,20 @@ impl ToolId {
     pub const fn key(self) -> &'static str {
         match self {
             Self::JsonYaml => "json-yaml",
+            Self::JsonToml => "json-toml",
+            Self::CsvJson => "csv-json",
             Self::Timestamp => "timestamp",
             Self::NumberBase => "number-base",
             Self::Cron => "cron",
+            Self::IpCidr => "ip-cidr",
+            Self::Chmod => "chmod",
             Self::Base64Text => "base64-text",
             Self::Base64Image => "base64-image",
             Self::Url => "url",
             Self::Html => "html",
             Self::Gzip => "gzip",
             Self::Jwt => "jwt",
+            Self::CertInspector => "cert-inspector",
             Self::Qr => "qr",
             Self::Escape => "escape",
             Self::JsonFormatter => "json-formatter",
@@ -67,7 +79,9 @@ impl ToolId {
             Self::Uuid => "uuid",
             Self::Lorem => "lorem",
             Self::Password => "password",
+            Self::JsonToCode => "json-to-code",
             Self::Color => "color",
+            Self::ColorBlindness => "color-blindness",
             Self::Regex => "regex",
             Self::JsonPath => "json-path",
             Self::TextUtils => "text-utils",
@@ -132,7 +146,7 @@ pub struct ToolMeta {
     pub keywords: &'static [&'static str],
 }
 
-/// Master catalog of all 26 built-in tools.
+/// Master catalog of all 33 built-in tools.
 pub const TOOLS: &[ToolMeta] = &[
     // Converters
     ToolMeta {
@@ -142,6 +156,22 @@ pub const TOOLS: &[ToolMeta] = &[
         name_id: "tool-json-yaml",
         desc_id: "tool-json-yaml.desc",
         keywords: &["json", "yaml", "yml", "convert", "转换"],
+    },
+    ToolMeta {
+        id: ToolId::JsonToml,
+        category: Category::Converters,
+        icon: IconName::FileData,
+        name_id: "tool-json-toml",
+        desc_id: "tool-json-toml.desc",
+        keywords: &["json", "toml", "cargo", "config", "convert", "配置", "转换"],
+    },
+    ToolMeta {
+        id: ToolId::CsvJson,
+        category: Category::Converters,
+        icon: IconName::Table,
+        name_id: "tool-csv-json",
+        desc_id: "tool-csv-json.desc",
+        keywords: &["csv", "tsv", "json", "table", "spreadsheet", "表格", "转换"],
     },
     ToolMeta {
         id: ToolId::Timestamp,
@@ -178,6 +208,34 @@ pub const TOOLS: &[ToolMeta] = &[
         name_id: "tool-cron",
         desc_id: "tool-cron.desc",
         keywords: &["cron", "crontab", "schedule", "定时", "表达式"],
+    },
+    ToolMeta {
+        id: ToolId::IpCidr,
+        category: Category::Converters,
+        icon: IconName::Globe,
+        name_id: "tool-ip-cidr",
+        desc_id: "tool-ip-cidr.desc",
+        keywords: &[
+            "ip", "ipv4", "ipv6", "cidr", "subnet", "netmask", "network", "子网", "掩码", "网段",
+        ],
+    },
+    ToolMeta {
+        id: ToolId::Chmod,
+        category: Category::Converters,
+        icon: IconName::FileShell,
+        name_id: "tool-chmod",
+        desc_id: "tool-chmod.desc",
+        keywords: &[
+            "chmod",
+            "unix",
+            "linux",
+            "permission",
+            "octal",
+            "rwx",
+            "755",
+            "644",
+            "权限",
+        ],
     },
     // Encoders / Decoders
     ToolMeta {
@@ -226,7 +284,28 @@ pub const TOOLS: &[ToolMeta] = &[
         icon: IconName::Key,
         name_id: "tool-jwt",
         desc_id: "tool-jwt.desc",
-        keywords: &["jwt", "token", "jws", "hs256", "auth", "bearer", "令牌"],
+        keywords: &[
+            "jwt", "token", "jws", "hs256", "rs256", "es256", "jwk", "auth", "bearer", "令牌",
+        ],
+    },
+    ToolMeta {
+        id: ToolId::CertInspector,
+        category: Category::Encoders,
+        icon: IconName::FileLock,
+        name_id: "tool-cert-inspector",
+        desc_id: "tool-cert-inspector.desc",
+        keywords: &[
+            "x509",
+            "cert",
+            "certificate",
+            "pem",
+            "der",
+            "crt",
+            "ssl",
+            "tls",
+            "san",
+            "证书",
+        ],
     },
     ToolMeta {
         id: ToolId::Qr,
@@ -305,6 +384,26 @@ pub const TOOLS: &[ToolMeta] = &[
         desc_id: "tool-password.desc",
         keywords: &["password", "passphrase", "secret", "random", "密码"],
     },
+    ToolMeta {
+        id: ToolId::JsonToCode,
+        category: Category::Generators,
+        icon: IconName::Code,
+        name_id: "tool-json-to-code",
+        desc_id: "tool-json-to-code.desc",
+        keywords: &[
+            "json",
+            "code",
+            "type",
+            "typescript",
+            "rust",
+            "struct",
+            "go",
+            "python",
+            "dataclass",
+            "代码",
+            "类型",
+        ],
+    },
     // Graphics
     ToolMeta {
         id: ToolId::Color,
@@ -314,6 +413,24 @@ pub const TOOLS: &[ToolMeta] = &[
         desc_id: "tool-color.desc",
         keywords: &[
             "color", "colour", "hex", "rgb", "hsl", "hsv", "cmyk", "wcag", "颜色", "色板",
+        ],
+    },
+    ToolMeta {
+        id: ToolId::ColorBlindness,
+        category: Category::Graphics,
+        icon: IconName::Eye,
+        name_id: "tool-color-blindness",
+        desc_id: "tool-color-blindness.desc",
+        keywords: &[
+            "color",
+            "blindness",
+            "accessibility",
+            "a11y",
+            "protanopia",
+            "deuteranopia",
+            "tritanopia",
+            "色盲",
+            "无障碍",
         ],
     },
     // Testers
@@ -460,7 +577,7 @@ mod tests {
             assert_eq!(ToolId::from_key(item.id.key()), Some(item.id));
             assert_eq!(meta(item.id).id, item.id);
         }
-        assert_eq!(TOOLS.len(), 26);
+        assert_eq!(TOOLS.len(), 33);
     }
 
     #[test]

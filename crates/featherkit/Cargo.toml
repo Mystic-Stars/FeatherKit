@@ -12,7 +12,7 @@ repository.workspace = true
 featherkit-core.workspace = true
 cpui.workspace = true
 serde.workspace = true
-toml = "1"
+toml.workspace = true
 dirs = "7"
 open = "5"
 

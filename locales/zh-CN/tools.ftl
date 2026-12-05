@@ -3,12 +3,20 @@
 # 转换器
 tool-json-yaml = JSON ↔ YAML
     .desc = 在 JSON 与 YAML 之间互相转换并保持键顺序。
+tool-json-toml = JSON ↔ TOML
+    .desc = 在 JSON 对象与 TOML 配置文件之间双向转换。
+tool-csv-json = CSV ↔ JSON
+    .desc = RFC 4180 CSV 与 JSON 双向转换，支持原生表格预览。
 tool-timestamp = 时间戳转换
     .desc = 双向转换 Unix 时间戳与可读日期，支持多时区。
 tool-number-base = 进制转换
     .desc = 支持任意精度与负数的二、八、十、十六进制互转。
 tool-cron = Cron 解析
     .desc = 解析 Cron 表达式并预览未来多次触发时间。
+tool-ip-cidr = IP / CIDR 子网计算
+    .desc = 计算 IPv4/IPv6 网段范围、掩码、归属测试与子网拆分。
+tool-chmod = Chmod 权限计算
+    .desc = 在勾选矩阵、八进制数字与 ls -l 符号权限之间实时互转。
 
 # 编码 / 解码
 tool-base64-text = Base64 文本
@@ -22,7 +30,9 @@ tool-html = HTML 实体
 tool-gzip = GZip 压缩
     .desc = 将文本 GZip 压缩为 Base64 或解压 GZip 数据并展示压缩率。
 tool-jwt = JWT 调试器
-    .desc = 解析 JWT 声明、校验 HS256/384/512 签名并生成新 Token。
+    .desc = 解析 JWT 声明，支持 HS/RS/ES（密钥、PEM、JWK）验签与编码生成。
+tool-cert-inspector = X.509 证书解析
+    .desc = 解析 PEM/DER 证书的主体、签发者、SAN、有效期与指纹。
 tool-qr = 二维码生成
     .desc = 生成可配置纠错等级与尺寸的二维码并导出 PNG。
 tool-escape = 字符串转义
@@ -45,10 +55,14 @@ tool-lorem = Lorem Ipsum 假文
     .desc = 生成拉丁文或中文占位词、句子与段落。
 tool-password = 密码生成
     .desc = 使用密码学安全随机数生成强密码并评估熵强度。
+tool-json-to-code = JSON → 代码类型
+    .desc = 从 JSON 自动推导并生成 TypeScript、Rust、Go 与 Python 类型定义。
 
 # 图形
 tool-color = 颜色转换
     .desc = 拾色并互转 HEX/RGB/HSL/HSV/CMYK，检查 WCAG 对比度与色阶。
+tool-color-blindness = 色盲视觉模拟
+    .desc = 模拟 7 种常见色觉障碍下的颜色与 PNG 图像显示效果。
 
 # 测试器
 tool-regex = 正则测试
@@ -81,6 +95,10 @@ json-view-text = 文本
 json-view-tree = 树视图
 json-tree-truncated = 为保证流畅渲染，树视图仅展示前 { $limit } 个节点。
 json-tree-empty = 输入有效 JSON 即可浏览其树形结构。
+json-tree-search = 筛选键名、值或路径…
+json-tree-no-match = 没有匹配当前筛选条件的节点。
+json-tree-copy-path = 复制 JSONPath
+json-tree-copy-value = 复制节点 JSON
 
 # JSON <-> YAML
 json-yaml-direction = 转换方向
@@ -122,10 +140,12 @@ jwt-algorithm = 签名算法
 jwt-secret = 密钥
 jwt-secret-placeholder = 输入 HMAC 签名密钥…
 jwt-secret-base64 = 密钥为 Base64 编码
+jwt-pubkey = 公钥（PEM / X.509 证书 / JWK）
+jwt-pubkey-hint = 支持 SPKI PUBLIC KEY、RSA PUBLIC KEY、X.509 CERTIFICATE PEM，以及 JWK / JWKS JSON。
 jwt-sig-valid = 签名有效
 jwt-sig-invalid = 签名无效
-jwt-sig-unverified = 输入密钥以校验签名
-jwt-sig-unsupported = 暂不支持非对称算法（RS/ES/PS）的离线验签。
+jwt-sig-unverified = 输入密钥或公钥以校验签名
+jwt-sig-unsupported = 暂不支持该算法的离线验签（当前支持 HS256/384/512、RS256/384/512、ES256/384）。
 
 # 哈希 / 校验和
 hash-tab-text = 文本
@@ -207,6 +227,19 @@ regex-col-groups = 捕获分组
 regex-replace-section = 替换
 regex-replace-placeholder = 支持 $1、$2、${name}…
 regex-replace-output = 替换结果
+regex-presets = 常用预设
+regex-preset-email = 电子邮箱
+regex-preset-url = HTTP / HTTPS 链接
+regex-preset-ipv4 = IPv4 地址
+regex-preset-iso-date = ISO 日期 (YYYY-MM-DD)
+regex-preset-semver = 语义化版本号
+regex-preset-uuid = UUID
+regex-preset-hex-color = 十六进制颜色
+regex-preset-cn-phone = 中国大陆手机号
+regex-cheatsheet = 正则语法速查
+regex-cheatsheet-classes = 字符类：. 任意字符 | \d 数字 | \w 单词字符 | \s 空白 | [a-z] 范围 | [^0-9] 取反
+regex-cheatsheet-quantifiers = 量词与锚点：* 0+ | + 1+ | ? 0/1 | {"{"}n,m{"}"} 次数 | *? +? 惰性 | ^ 行首 $ 行尾 \b 词边界
+regex-cheatsheet-groups = 分组：(abc) 捕获 | (?P<name>abc) 命名捕获 | (?:abc) 非捕获 | a|b 分支选择
 
 # 文本工具
 textu-case-group = 大小写与命名转换
@@ -380,3 +413,135 @@ b64img-data-uri-desc = 在头部附加 data:image/...;base64,。
 b64img-drop-hint = 点击选择图片文件，或直接将图片拖入窗口。
 b64img-no-preview = 原生预览支持 PNG 与 JPEG，其他格式可查看元信息并保存为文件。
 b64img-save-image = 保存图片
+
+# JSON <-> TOML
+json-toml-j2t = JSON → TOML
+json-toml-t2j = TOML → JSON
+
+# CSV <-> JSON
+csv-c2j = CSV → JSON
+csv-j2c = JSON → CSV
+csv-delimiter = 分隔符
+csv-delim-comma = 逗号 (,)
+csv-delim-semicolon = 分号 (;)
+csv-delim-tab = 制表符 (\t)
+csv-delim-pipe = 竖线 (|)
+csv-header = 首行为表头
+csv-header-desc = 将 CSV 第一行作为 JSON 对象的键名。
+csv-infer = 自动推断类型
+csv-infer-desc = 自动识别数字、布尔值与 null，而非全部保留为字符串。
+csv-view-text = 文本
+csv-view-table = 表格预览
+csv-table-empty = 输入有效 CSV 或 JSON 即可预览表格。
+csv-table-truncated = 仅预览前 { $rows } 行 × { $cols } 列。
+
+# IP / CIDR 子网计算
+ipcidr-input = IP / CIDR 输入
+ipcidr-input-placeholder = 如 192.168.10.42/24、10.0.0.1 255.255.0.0 或 2001:db8::/64
+ipcidr-overview = 子网信息
+ipcidr-canonical = 标准 CIDR
+ipcidr-network = 网络地址
+ipcidr-broadcast = 广播地址
+ipcidr-usable-range = 可用主机范围
+ipcidr-netmask = 子网掩码
+ipcidr-wildcard = 通配符掩码
+ipcidr-total = 总地址数
+ipcidr-usable = 可用主机数
+ipcidr-integer = 整数表示
+ipcidr-binary-ip = 二进制 IP
+ipcidr-binary-mask = 二进制掩码
+ipcidr-class-loopback = 回环地址
+ipcidr-class-private = 私有地址
+ipcidr-class-link-local = 链路本地
+ipcidr-class-cgnat = 运营商 NAT (RFC 6598)
+ipcidr-class-doc = 文档示例网段
+ipcidr-class-multicast = 组播地址
+ipcidr-class-broadcast = 广播地址
+ipcidr-class-unspecified = 未指定地址
+ipcidr-class-ula = 唯一本地地址 (ULA)
+ipcidr-class-public = 公网地址
+ipcidr-contains-section = IP 归属检测
+ipcidr-contains-placeholder = 输入待测 IP 地址以判断是否属于该子网…
+ipcidr-contains-yes = 属于此子网
+ipcidr-contains-no = 不在此子网
+ipcidr-split-section = 子网拆分
+ipcidr-split-prefix = 目标前缀
+ipcidr-split-summary = 共 { $total } 个子网（展示前 { $shown } 个）
+ipcidr-col-cidr = 子网 CIDR
+ipcidr-col-range = 可用范围
+ipcidr-col-broadcast = 广播地址
+
+# Chmod 权限计算
+chmod-input = 权限输入
+chmod-input-placeholder = 如 755、0644、rwxr-xr-x 或 -rw-r--r--
+chmod-filename = 目标路径
+chmod-filename-placeholder = script.sh
+chmod-matrix = 权限矩阵
+chmod-col-scope = 角色
+chmod-read = 读取 (4)
+chmod-write = 写入 (2)
+chmod-exec = 执行 (1)
+chmod-owner = 所有者 (u)
+chmod-group = 所属组 (g)
+chmod-other = 其他用户 (o)
+chmod-special = 特殊权限位
+chmod-setuid = SetUID (4000)
+chmod-setgid = SetGID (2000)
+chmod-sticky = 粘滞位 Sticky (1000)
+chmod-presets = 常用预设
+chmod-results = 计算结果
+chmod-octal = 八进制
+chmod-octal-padded = 4 位八进制
+chmod-symbolic = 符号模式 (ls -l)
+chmod-clause = 符号表达式
+chmod-cmd = Shell 命令
+
+# X.509 证书解析
+cert-input = PEM 证书内容
+cert-select = 证书 #{ $index } / 共 { $total } 张
+cert-open-file = 打开证书文件
+cert-status-valid = 有效（剩余 { $days } 天）
+cert-status-expired = 已过期（过期 { $days } 天）
+cert-status-not-yet = 尚未生效（{ $days } 天后）
+cert-summary = 证书概览
+cert-version = 版本
+cert-serial = 序列号
+cert-sig-alg = 签名算法
+cert-subject = 主体 (Subject)
+cert-issuer = 签发者 (Issuer)
+cert-not-before = 生效时间
+cert-not-after = 过期时间
+cert-pubkey = 公钥信息
+cert-ca = 基本约束
+cert-ca-yes = CA 证书
+cert-ca-no = 终端实体证书（非 CA）
+cert-san = 使用者备用名称 (SAN)
+cert-key-usage = 密钥用途
+cert-eku = 增强密钥用途
+cert-fingerprints = 证书指纹
+cert-empty = 粘贴 PEM 证书内容，或拖入 .pem / .crt / .der 文件即可解析。
+
+# JSON -> 代码类型
+jcode-lang = 目标语言
+jcode-root = 根类型名称
+jcode-all-opt = 全部可选
+jcode-all-opt-desc = 将生成的全部字段标记为可选 / 可空。
+
+# 色盲视觉模拟
+cb-kind = 色觉障碍类型
+cb-kind-protanopia = 红色盲 (Protanopia)
+cb-kind-protanomaly = 红色弱 (Protanomaly)
+cb-kind-deuteranopia = 绿色盲 (Deuteranopia)
+cb-kind-deuteranomaly = 绿色弱 (Deuteranomaly)
+cb-kind-tritanopia = 蓝色盲 (Tritanopia)
+cb-kind-tritanomaly = 蓝色弱 (Tritanomaly)
+cb-kind-achromatopsia = 全色盲 (Achromatopsia)
+cb-open-png = 打开 PNG 图片
+cb-reset-chart = 恢复测试色卡
+cb-save-png = 保存模拟 PNG
+cb-original = 原图
+cb-simulated = 模拟效果
+cb-palette-section = 单色模拟对比
+cb-palette-input = 测试颜色
+cb-palette-orig = 原始 HEX
+cb-palette-sim = 模拟 HEX

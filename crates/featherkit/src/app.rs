@@ -32,6 +32,8 @@ const RECENT_DWELL: Duration = Duration::from_secs(3);
 
 /// File dialog key of the start page's "Open File…".
 const OPEN_FILE_DIALOG: (&str, &str) = ("home", "open-file");
+/// Maximum number of recently closed tabs remembered for reopen.
+const MAX_CLOSED_TABS: usize = 12;
 
 /// Active navigation destination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -56,6 +58,8 @@ pub struct FeatherKit {
     detect: home::DetectState,
     pending_nav: Option<(ToolId, String)>,
     pending_recent: Option<(ToolId, Instant)>,
+    closed_tabs: Vec<ToolId>,
+    pending_middle_click: bool,
     updater: UpdateManager,
     first_frame: bool,
 }
@@ -100,6 +104,8 @@ impl FeatherKit {
             detect: home::DetectState::default(),
             pending_nav: None,
             pending_recent: None,
+            closed_tabs: Vec::new(),
+            pending_middle_click: false,
             updater: UpdateManager::default(),
             first_frame: true,
         }
@@ -119,6 +125,12 @@ impl FeatherKit {
     #[doc(hidden)]
     pub fn set_update_state_for_test(&mut self, state: updater::UpdateState) {
         self.updater.set_state_for_test(state);
+    }
+
+    /// Simulates a middle mouse click for offscreen interaction tests.
+    #[doc(hidden)]
+    pub fn trigger_middle_click_for_test(&mut self) {
+        self.pending_middle_click = true;
     }
 
     /// Opens a tool and passes sample text into it (used by automated tests).
@@ -266,6 +278,7 @@ impl FeatherKit {
         self.flush_pending_recent_if_dwelled();
         self.page = Page::Tool(id);
         self.pending_recent = None;
+        self.closed_tabs.retain(|&t| t != id);
         self.settings.push_recent(id);
         self.settings.open_tab(id);
         self.settings.last_page = Some(id);
@@ -276,11 +289,24 @@ impl FeatherKit {
         }
     }
 
+    fn record_closed_tab(&mut self, id: ToolId) {
+        self.closed_tabs.retain(|&t| t != id);
+        self.closed_tabs.push(id);
+        if self.closed_tabs.len() > MAX_CLOSED_TABS {
+            let excess = self.closed_tabs.len() - MAX_CLOSED_TABS;
+            self.closed_tabs.drain(..excess);
+        }
+    }
+
     /// Closes the tab of `id`, dropping the tool's state; the current page moves to the
     /// neighboring tab (or Home) when `id` was current.
     fn close_tab(&mut self, id: ToolId) {
+        let was_open = self.settings.open_tabs.contains(&id);
         let next = self.settings.close_tab(id);
         self.tools.remove(&id);
+        if was_open {
+            self.record_closed_tab(id);
+        }
         if self.page == Page::Tool(id) {
             self.flush_pending_recent_if_dwelled();
             self.pending_recent = None;
@@ -290,8 +316,41 @@ impl FeatherKit {
         self.settings_dirty = true;
     }
 
+    /// Closes every tab to the right of `id`, dropping their cached tool states.
+    fn close_tabs_to_right(&mut self, id: ToolId) {
+        let removed = self.settings.close_tabs_to_right(id);
+        if removed.is_empty() {
+            return;
+        }
+        let mut active_removed = false;
+        for closed in removed {
+            if self.page == Page::Tool(closed) {
+                active_removed = true;
+            }
+            self.tools.remove(&closed);
+            self.record_closed_tab(closed);
+        }
+        if active_removed {
+            self.flush_pending_recent_if_dwelled();
+            self.pending_recent = None;
+            self.page = Page::Tool(id);
+            self.settings.last_page = Some(id);
+        }
+        self.settings_dirty = true;
+    }
+
     /// Keeps only `keep` open as a tab, discarding all other tool states.
     fn close_other_tabs(&mut self, keep: ToolId) {
+        let removed: Vec<ToolId> = self
+            .settings
+            .open_tabs
+            .iter()
+            .copied()
+            .filter(|&id| id != keep)
+            .collect();
+        for closed in removed {
+            self.record_closed_tab(closed);
+        }
         self.tools.retain(|&id, _| id == keep);
         self.settings.open_tabs = vec![keep];
         if self.page != Page::Tool(keep) {
@@ -301,6 +360,52 @@ impl FeatherKit {
             self.settings.last_page = Some(keep);
         }
         self.settings_dirty = true;
+    }
+
+    /// Reopens the most recently closed tab if one is available.
+    fn reopen_closed_tab(&mut self) {
+        while let Some(id) = self.closed_tabs.pop() {
+            if !self.settings.open_tabs.contains(&id) {
+                self.open_tool(id, None);
+                return;
+            }
+        }
+    }
+
+    /// Switches directly to the 1-based tab slot (`1..=8`), or the last open tab for slot `9`.
+    fn activate_tab_slot(&mut self, slot: usize) {
+        let target = if slot == 9 {
+            self.settings.open_tabs.last().copied()
+        } else {
+            slot.checked_sub(1)
+                .and_then(|idx| self.settings.open_tabs.get(idx).copied())
+        };
+        let Some(id) = target else {
+            return;
+        };
+        if self.page == Page::Tool(id) {
+            return;
+        }
+        self.flush_pending_recent_if_dwelled();
+        self.pending_recent = None;
+        self.page = Page::Tool(id);
+        self.settings.last_page = Some(id);
+        self.settings_dirty = true;
+    }
+
+    /// Reads the clipboard, detects its format, and jumps directly to the top suggested tool.
+    fn smart_paste_from_clipboard(&mut self, ui: &mut Ui<'_>) {
+        let Some(clip) = ui.clipboard_text() else {
+            ui.toast(t!("app-detect-none"));
+            return;
+        };
+        if self.detect_text(&clip)
+            && let Some(&top) = self.detect.suggestions.first()
+        {
+            self.open_tool(top, Some(&clip));
+        } else {
+            ui.toast(t!("app-detect-none"));
+        }
     }
 
     /// Moves to the next (`step = 1`) or previous (`step = -1`) tab, wrapping through Home.
@@ -358,8 +463,15 @@ impl FeatherKit {
                 self.get_or_create_tool(ToolId::Base64Image)
                     .files_dropped(files);
             }
+            "pem" | "crt" | "cer" | "der" => {
+                self.open_tool(ToolId::CertInspector, None);
+                self.get_or_create_tool(ToolId::CertInspector)
+                    .files_dropped(files);
+            }
             "json" => self.open_text_file_in(ui, first, ToolId::JsonFormatter),
             "yaml" | "yml" => self.open_text_file_in(ui, first, ToolId::JsonYaml),
+            "toml" => self.open_text_file_in(ui, first, ToolId::JsonToml),
+            "csv" | "tsv" => self.open_text_file_in(ui, first, ToolId::CsvJson),
             "xml" | "xsd" => self.open_text_file_in(ui, first, ToolId::XmlFormatter),
             "sql" => self.open_text_file_in(ui, first, ToolId::SqlFormatter),
             "md" | "markdown" => self.open_text_file_in(ui, first, ToolId::Markdown),
@@ -398,26 +510,39 @@ impl FeatherKit {
     }
 
     /// Draws the content card: the tab bar, then the start page or the current tool.
+    #[allow(clippy::too_many_arguments)]
     fn show_content(
         &mut self,
         ui: &mut Ui<'_>,
         show_sidebar_expand: bool,
+        middle_clicked: bool,
         home_events: &mut home::HomeEvents,
         header_events: &mut header::HeaderEvents,
         tab_events: &mut tabs::TabEvents,
         tool_interacted: &mut bool,
     ) {
-        *tab_events = tabs::show(ui, self.page, &self.settings.open_tabs, |ui| {
-            if show_sidebar_expand {
-                ui.button(t!("app-sidebar-expand"))
-                    .ghost()
-                    .icon(IconName::SidebarCollapsed)
-                    .icon_only()
-                    .tooltip(t!("app-sidebar-expand"))
-                    .action(Command::ToggleSidebar);
-                ui.row().w(4).children(|_| {});
-            }
-        });
+        let can_reopen = self
+            .closed_tabs
+            .iter()
+            .any(|id| !self.settings.open_tabs.contains(id));
+        *tab_events = tabs::show(
+            ui,
+            self.page,
+            &self.settings.open_tabs,
+            middle_clicked,
+            can_reopen,
+            |ui| {
+                if show_sidebar_expand {
+                    ui.button(t!("app-sidebar-expand"))
+                        .ghost()
+                        .icon(IconName::SidebarCollapsed)
+                        .icon_only()
+                        .tooltip(t!("app-sidebar-expand"))
+                        .action(Command::ToggleSidebar);
+                    ui.row().w(4).children(|_| {});
+                }
+            },
+        );
         match self.page {
             Page::Home => {
                 *home_events = home::show(ui, &self.settings, &self.detect);
@@ -549,11 +674,32 @@ impl App for FeatherKit {
             {
                 self.close_tab(id);
             }
+            if ui.action(Command::ReopenTab) {
+                self.reopen_closed_tab();
+            }
             if ui.action(Command::NextTab) {
                 self.cycle_tab(1);
             }
             if ui.action(Command::PrevTab) {
                 self.cycle_tab(-1);
+            }
+            for (slot, cmd) in [
+                (1, Command::Tab1),
+                (2, Command::Tab2),
+                (3, Command::Tab3),
+                (4, Command::Tab4),
+                (5, Command::Tab5),
+                (6, Command::Tab6),
+                (7, Command::Tab7),
+                (8, Command::Tab8),
+                (9, Command::Tab9),
+            ] {
+                if ui.action(cmd) {
+                    self.activate_tab_slot(slot);
+                }
+            }
+            if ui.action(Command::SmartPaste) {
+                self.smart_paste_from_clipboard(ui);
             }
             if ui.action(Command::CopyOutput)
                 && let Page::Tool(id) = self.page
@@ -583,6 +729,9 @@ impl App for FeatherKit {
         let mut tab_events = tabs::TabEvents::default();
         let mut status_events = status_bar::StatusEvents::default();
         let mut tool_interacted = false;
+
+        let middle_clicked = std::mem::take(&mut self.pending_middle_click)
+            || (!self.headless && window_chrome::take_middle_click());
 
         let t = ui.theme();
         let collapsed = self.settings.sidebar_collapsed;
@@ -652,6 +801,7 @@ impl App for FeatherKit {
                             self.show_content(
                                 ui,
                                 collapsed && !use_custom_titlebar,
+                                middle_clicked,
                                 &mut home_events,
                                 &mut header_events,
                                 &mut tab_events,
@@ -735,6 +885,10 @@ impl App for FeatherKit {
         // Tab bar events
         if let Some(id) = tab_events.close {
             self.close_tab(id);
+        } else if let Some((from, to)) = tab_events.reorder {
+            if self.settings.move_tab(from, to) {
+                self.settings_dirty = true;
+            }
         } else if let Some(page) = tab_events.activate
             && page != self.page
         {
@@ -747,16 +901,25 @@ impl App for FeatherKit {
             };
             self.settings_dirty = true;
         }
+        if let Some(id) = tab_events.close_right {
+            self.close_tabs_to_right(id);
+        }
         if let Some(keep) = tab_events.close_others {
             self.close_other_tabs(keep);
         }
         if tab_events.close_all {
-            self.settings.open_tabs.clear();
+            let removed: Vec<ToolId> = self.settings.open_tabs.drain(..).collect();
+            for closed in removed {
+                self.record_closed_tab(closed);
+            }
             self.tools.clear();
             self.pending_recent = None;
             self.page = Page::Home;
             self.settings.last_page = None;
             self.settings_dirty = true;
+        }
+        if tab_events.reopen_closed {
+            self.reopen_closed_tab();
         }
         if tab_events.open_search {
             self.quick_search.open();

@@ -1,10 +1,15 @@
 //! Smart clipboard content detection mapping text to ordered candidate tool keys.
 
+use crate::convert::chmod::parse_chmod;
 use crate::convert::cron::{DescribeLang, parse_cron};
+use crate::convert::csv_json::{CsvDelimiter, parse_csv_rows};
+use crate::convert::ip_cidr::parse_cidr;
+use crate::convert::timestamp::convert_from_date;
 use crate::encode::base64::{Base64Options, decode_text};
 use crate::encode::base64_image::{ImageFormat, decode_image_base64};
 use crate::encode::gzip::decompress_text;
 use crate::encode::jwt::decode_jwt;
+use crate::encode::x509::parse_pem_certificates;
 use crate::format::xml::{XmlIndent, format_xml};
 use crate::graphic::color::parse_color;
 
@@ -19,20 +24,27 @@ pub fn detect(text: &str) -> Vec<(&'static str, u8)> {
     }
 
     let mut hits: Vec<(&'static str, u8)> = Vec::new();
-    let mut push = |key: &'static str, score: u8| {
+    let push_hit = |hits: &mut Vec<(&'static str, u8)>, key: &'static str, score: u8| {
         if !hits.iter().any(|&(k, _)| k == key) {
             hits.push((key, score));
         }
     };
 
-    // 1. JWT (3 dot-separated Base64URL parts with JSON header containing "alg")
-    if looks_like_jwt(trimmed) && decode_jwt(trimmed).is_ok() {
-        push("jwt", 98);
+    // 0. PEM X.509 Certificate
+    if trimmed.contains("-----BEGIN CERTIFICATE-----") && parse_pem_certificates(trimmed).is_ok() {
+        push_hit(&mut hits, "cert-inspector", 99);
     }
 
-    // 2. UUID
-    if trimmed.len() <= 45 && uuid::Uuid::parse_str(trimmed).is_ok() {
-        push("uuid", 96);
+    // 1. JWT (3 dot-separated Base64URL parts with JSON header containing "alg")
+    if looks_like_jwt(trimmed) && decode_jwt(trimmed).is_ok() {
+        push_hit(&mut hits, "jwt", 98);
+    }
+
+    // 2. UUID or ULID
+    if (trimmed.len() <= 45 && uuid::Uuid::parse_str(trimmed).is_ok())
+        || (trimmed.len() == 26 && ulid::Ulid::from_string(trimmed).is_ok())
+    {
+        push_hit(&mut hits, "uuid", 96);
     }
 
     // 3. JSON object or array
@@ -40,14 +52,16 @@ pub fn detect(text: &str) -> Vec<(&'static str, u8)> {
         || (trimmed.starts_with('[') && trimmed.ends_with(']')))
         && serde_json::from_str::<serde_json::Value>(trimmed).is_ok()
     {
-        push("json-formatter", 95);
-        push("json-yaml", 80);
-        push("json-path", 75);
+        push_hit(&mut hits, "json-formatter", 95);
+        push_hit(&mut hits, "json-yaml", 80);
+        push_hit(&mut hits, "json-toml", 78);
+        push_hit(&mut hits, "json-to-code", 76);
+        push_hit(&mut hits, "json-path", 75);
     }
 
     // 4. GZip Base64 (H4sI...)
     if trimmed.starts_with("H4sI") && trimmed.len() >= 16 && decompress_text(trimmed).is_ok() {
-        push("gzip", 94);
+        push_hit(&mut hits, "gzip", 94);
     }
 
     // 5. Base64 Image (data:image/... or PNG/JPEG Base64 magic)
@@ -57,7 +71,7 @@ pub fn detect(text: &str) -> Vec<(&'static str, u8)> {
         && let Ok(img) = decode_image_base64(trimmed)
         && img.format != ImageFormat::Unknown
     {
-        push("base64-image", 93);
+        push_hit(&mut hits, "base64-image", 93);
     }
 
     // 6. XML
@@ -65,43 +79,73 @@ pub fn detect(text: &str) -> Vec<(&'static str, u8)> {
         || (trimmed.starts_with('<') && trimmed.ends_with('>') && trimmed.contains("</")))
         && format_xml(trimmed, XmlIndent::TwoSpaces).is_ok()
     {
-        push("xml-formatter", 92);
+        push_hit(&mut hits, "xml-formatter", 92);
     }
 
-    // 7. Unix timestamp (10-digit seconds or 13-digit milliseconds, 1970..2200)
-    if looks_like_timestamp(trimmed) {
-        push("timestamp", 90);
+    // 7. IP / CIDR subnet notation (e.g. 192.168.1.0/24 or 2001:db8::/32)
+    if trimmed.contains('/') && !trimmed.contains('\n') && parse_cidr(trimmed).is_ok() {
+        push_hit(&mut hits, "ip-cidr", 91);
     }
 
-    // 8. Explicit Color syntax (#hex, rgb(), hsl(), 0xAARRGGBB)
+    // 8. Unix timestamp or ISO-8601 date/time
+    if looks_like_timestamp(trimmed) || looks_like_iso_datetime(trimmed) {
+        push_hit(&mut hits, "timestamp", 90);
+    }
+
+    // 9. Explicit Color syntax (#hex, rgb(), hsl(), 0xAARRGGBB)
     if looks_like_color_syntax(trimmed) && parse_color(trimmed).is_ok() {
-        push("color", 88);
+        push_hit(&mut hits, "color", 88);
     }
 
-    // 9. Cron expression (5 or 6 space-separated fields)
+    // 10. Unix symbolic chmod string (e.g. -rwxr-xr-x or rwxr-xr-x)
+    if looks_like_chmod_symbolic(trimmed) && parse_chmod(trimmed).is_ok() {
+        push_hit(&mut hits, "chmod", 87);
+    }
+
+    // 11. Cron expression (5 or 6 space-separated fields)
     if looks_like_cron(trimmed) {
         let count = trimmed.split_whitespace().count();
         if parse_cron(trimmed, count == 6, 5, DescribeLang::English).is_ok() {
-            push("cron", 85);
+            push_hit(&mut hits, "cron", 85);
         }
     }
 
-    // 10. URL encoded or URL with query parameters
+    // 12. TOML document (section header or multiple key = value assignments)
+    if hits.is_empty() && looks_like_toml(trimmed) {
+        push_hit(&mut hits, "json-toml", 84);
+    }
+
+    // 13. URL encoded or URL with query parameters
     if looks_like_percent_encoded(trimmed)
         || ((trimmed.starts_with("http://") || trimmed.starts_with("https://"))
             && trimmed.contains('?'))
     {
-        push("url", 82);
+        push_hit(&mut hits, "url", 82);
     }
 
-    // 11. HTML entities
+    // 14. HTML entities
     if looks_like_html_entities(trimmed) {
-        push("html", 80);
+        push_hit(&mut hits, "html", 80);
     }
 
-    // 12. Base64 UTF-8 text (skip if already identified as JWT/GZip/Image/UUID/Timestamp)
+    // 15. SQL query
+    if hits.is_empty() && looks_like_sql(trimmed) {
+        push_hit(&mut hits, "sql-formatter", 78);
+    }
+
+    // 16. CSV table (at least 2 consistent rows with >= 2 columns)
+    if hits.is_empty() && looks_like_csv(trimmed) {
+        push_hit(&mut hits, "csv-json", 77);
+    }
+
+    // 17. Multi-line YAML mapping
+    if hits.is_empty() && looks_like_yaml(trimmed) {
+        push_hit(&mut hits, "json-yaml", 76);
+    }
+
+    // 18. Base64 UTF-8 text (skip if already identified)
     if hits.is_empty() && looks_like_base64_text(trimmed) {
-        hits.push(("base64-text", 72));
+        push_hit(&mut hits, "base64-text", 72);
     }
 
     hits.sort_by_key(|a| std::cmp::Reverse(a.1));
@@ -176,6 +220,103 @@ fn looks_like_percent_encoded(s: &str) -> bool {
         }
     }
     false
+}
+
+fn looks_like_iso_datetime(s: &str) -> bool {
+    if s.contains('\n') || s.len() < 16 || s.len() > 40 {
+        return false;
+    }
+    let b = s.as_bytes();
+    let has_date_prefix = b.len() >= 10
+        && b[0..4].iter().all(u8::is_ascii_digit)
+        && b[4] == b'-'
+        && b[5..7].iter().all(u8::is_ascii_digit)
+        && b[7] == b'-'
+        && b[8..10].iter().all(u8::is_ascii_digit)
+        && (b[10] == b'T' || b[10] == b' ');
+    has_date_prefix && convert_from_date(s, "UTC").is_ok()
+}
+
+fn looks_like_chmod_symbolic(s: &str) -> bool {
+    (s.len() == 9 || s.len() == 10)
+        && s.is_ascii()
+        && s.bytes().all(|b| {
+            matches!(
+                b,
+                b'-' | b'd' | b'l' | b'r' | b'w' | b'x' | b's' | b'S' | b't' | b'T'
+            )
+        })
+        && (s.contains('r') || s.contains('w') || s.contains('x'))
+}
+
+fn looks_like_toml(s: &str) -> bool {
+    let lines: Vec<&str> = s
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect();
+    if lines.len() < 2 {
+        return false;
+    }
+    let has_eq = lines.iter().any(|l| l.contains(" = "));
+    let has_table = lines
+        .iter()
+        .any(|l| l.starts_with('[') && l.ends_with(']') && !l.contains(':'));
+    let eq_count = lines.iter().filter(|l| l.contains('=')).count();
+    if !(has_eq && (has_table || eq_count >= 2)) {
+        return false;
+    }
+    toml::from_str::<toml::Value>(s).is_ok_and(|v| v.as_table().is_some_and(|t| !t.is_empty()))
+}
+
+fn looks_like_sql(s: &str) -> bool {
+    let upper = s.trim_start().to_ascii_uppercase();
+    let starts_sql = upper.starts_with("SELECT ")
+        || upper.starts_with("INSERT INTO ")
+        || upper.starts_with("UPDATE ")
+        || upper.starts_with("DELETE FROM ")
+        || upper.starts_with("CREATE TABLE ")
+        || upper.starts_with("WITH ");
+    starts_sql
+        && (upper.contains(" FROM ")
+            || upper.contains(" VALUES")
+            || upper.contains(" SET ")
+            || upper.contains(" WHERE "))
+}
+
+fn looks_like_csv(s: &str) -> bool {
+    if !s.contains('\n') || !s.contains(',') {
+        return false;
+    }
+    let Ok(rows) = parse_csv_rows(s, CsvDelimiter::Comma) else {
+        return false;
+    };
+    if rows.len() < 2 || rows[0].len() < 2 {
+        return false;
+    }
+    let cols = rows[0].len();
+    rows.iter().all(|r| r.len() == cols)
+}
+
+fn looks_like_yaml(s: &str) -> bool {
+    if !s.contains('\n') || s.contains(" = ") {
+        return false;
+    }
+    let kv_lines = s
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter(|l| {
+            l.split_once(':').is_some_and(|(k, v)| {
+                !k.is_empty() && !k.contains(' ') && (v.is_empty() || v.starts_with(' '))
+            })
+        })
+        .count();
+    if kv_lines < 2 {
+        return false;
+    }
+    serde_yaml_ng::from_str::<serde_json::Value>(s)
+        .is_ok_and(|v| v.as_object().is_some_and(|m| m.len() >= 2))
 }
 
 fn looks_like_html_entities(s: &str) -> bool {
@@ -270,6 +411,47 @@ mod tests {
         assert_eq!(
             detect("SGVsbG8sIEZlYXRoZXJLaXQh").first().map(|x| x.0),
             Some("base64-text")
+        );
+    }
+
+    #[test]
+    fn detects_new_formats_cidr_toml_csv_sql_yaml_chmod_iso_ulid() {
+        assert_eq!(
+            detect("192.168.1.0/24").first().map(|x| x.0),
+            Some("ip-cidr")
+        );
+        assert_eq!(
+            detect("2026-12-05T16:30:00Z").first().map(|x| x.0),
+            Some("timestamp")
+        );
+        assert_eq!(detect("-rwxr-xr-x").first().map(|x| x.0), Some("chmod"));
+        assert_eq!(
+            detect("01ARZ3NDEKTSV4RRFFQ69G5FAV").first().map(|x| x.0),
+            Some("uuid")
+        );
+        assert_eq!(
+            detect("[package]\nname = \"featherkit\"\nversion = \"0.2.1\"")
+                .first()
+                .map(|x| x.0),
+            Some("json-toml")
+        );
+        assert_eq!(
+            detect("name,age,city\nAlice,30,Tokyo\nBob,25,Beijing")
+                .first()
+                .map(|x| x.0),
+            Some("csv-json")
+        );
+        assert_eq!(
+            detect("SELECT id, name FROM users WHERE active = 1")
+                .first()
+                .map(|x| x.0),
+            Some("sql-formatter")
+        );
+        assert_eq!(
+            detect("name: FeatherKit\nversion: 0.2.1\noffline: true")
+                .first()
+                .map(|x| x.0),
+            Some("json-yaml")
         );
     }
 

@@ -1,8 +1,9 @@
 //! Regular Expression Tester with live highlights, capture table, and replacement.
 
 use cpui::{IconName, TableColumn, Ui, t};
-use featherkit_core::testers::regex::{RegexFlags, RegexResult, evaluate_regex};
+use featherkit_core::testers::regex::{REGEX_PRESETS, RegexFlags, RegexResult, evaluate_regex};
 
+use crate::i18n;
 use crate::tools::{Tool, ToolCx};
 use crate::widgets as w;
 
@@ -84,6 +85,30 @@ impl Tool for RegexTool {
                 {
                     self.dirty = true;
                 }
+                let preset_btn = ui
+                    .button(t!("regex-presets"))
+                    .outline()
+                    .icon(IconName::TableOfContents)
+                    .icon_end(IconName::ChevronDown)
+                    .response();
+                ui.dropdown_menu(&preset_btn).children(|ui| {
+                    ui.menu_label(t!("regex-presets"));
+                    for preset in REGEX_PRESETS {
+                        ui.key(("regex-preset", preset.id), |ui| {
+                            if ui
+                                .menu_item(i18n::msg(preset.label_id))
+                                .description(preset.pattern)
+                                .clicked()
+                            {
+                                self.pattern = preset.pattern.to_owned();
+                                if self.text.trim().is_empty() {
+                                    self.text = preset.sample.to_owned();
+                                }
+                                self.dirty = true;
+                            }
+                        });
+                    }
+                });
             });
             ui.text(t!("regex-no-lookaround")).text_sm().muted();
         });
@@ -186,6 +211,30 @@ impl Tool for RegexTool {
                     6,
                 );
             }
+        });
+
+        ui.collapsible(t!("regex-cheatsheet")).children(|ui| {
+            let panel_bg = crate::theme::group_bg(&ui.theme());
+            ui.column()
+                .w_fill()
+                .p(12)
+                .gap(4)
+                .bg(panel_bg)
+                .rounded(crate::theme::RADIUS_PANEL)
+                .children(|ui| {
+                    ui.text(t!("regex-cheatsheet-classes"))
+                        .mono()
+                        .text_sm()
+                        .selectable();
+                    ui.text(t!("regex-cheatsheet-quantifiers"))
+                        .mono()
+                        .text_sm()
+                        .selectable();
+                    ui.text(t!("regex-cheatsheet-groups"))
+                        .mono()
+                        .text_sm()
+                        .selectable();
+                });
         });
 
         if self.dirty {

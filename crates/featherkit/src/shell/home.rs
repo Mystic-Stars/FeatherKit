@@ -236,7 +236,9 @@ fn start_block(ui: &mut Ui<'_>, settings: &Settings, ev: &mut HomeEvents) {
         }
         if settings.smart_detect {
             let label = t!("app-detect-clipboard");
-            if row(ui, IconName::ClipboardCheck, accent, label, |_| {}) {
+            if row(ui, IconName::ClipboardCheck, accent, label, |ui| {
+                ui.kbd("Ctrl Shift V");
+            }) {
                 ev.check_clipboard = true;
             }
         }

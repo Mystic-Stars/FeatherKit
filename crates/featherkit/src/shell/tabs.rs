@@ -43,19 +43,35 @@ const OVERFLOW_BTN_GAP: f32 = 6.0;
 /// Gap between `+` and `⌄` when overflowing (Winc `TAB_LIST_GAP`).
 const TAB_LIST_GAP: f32 = 2.0;
 
+/// Horizontal drag distance (logical pixels) before a tab press becomes a reorder drag.
+const DRAG_THRESHOLD: f32 = 6.0;
+
 /// Interactions reported by the tab bar.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct TabEvents {
     /// A tab (or Home) was clicked.
     pub activate: Option<Page>,
-    /// The close button (or context menu "Close tab") of a tab was clicked.
+    /// The close button, middle click, or context menu "Close tab" was triggered.
     pub close: Option<ToolId>,
+    /// "Close tabs to the right" was chosen on the given tab.
+    pub close_right: Option<ToolId>,
     /// "Close other tabs" was chosen, keeping the specified tool open.
     pub close_others: Option<ToolId>,
     /// "Close all tabs" was chosen.
     pub close_all: bool,
+    /// "Reopen closed tab" was chosen from a tab menu.
+    pub reopen_closed: bool,
+    /// A tab was dragged from index `from` to index `to`.
+    pub reorder: Option<(usize, usize)>,
     /// The `+` button was clicked to open a tool via Quick Search.
     pub open_search: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct DragState {
+    tool: ToolId,
+    start_x: f32,
+    active: bool,
 }
 
 #[derive(Clone, Default)]
@@ -70,6 +86,20 @@ struct TabBarState {
     hovered_list: bool,
     revealed: Option<Page>,
     was_over_strip: bool,
+    drag: Option<DragState>,
+    tab_rects: Vec<(ToolId, cpui::Rect)>,
+}
+
+fn pointer_in_rect(pointer: Option<(f32, f32)>, rect: cpui::Rect) -> bool {
+    let Some((x, y)) = pointer else {
+        return false;
+    };
+    rect.w > 0.0
+        && rect.h > 0.0
+        && x >= rect.x
+        && x <= rect.x + rect.w
+        && y >= rect.y
+        && y <= rect.y + rect.h
 }
 
 /// Draws the tab bar for `tabs` with `page` current.
@@ -80,11 +110,28 @@ pub fn show(
     ui: &mut Ui<'_>,
     page: Page,
     tabs: &[ToolId],
+    middle_clicked: bool,
+    can_reopen: bool,
     leading: impl FnOnce(&mut Ui<'_>),
 ) -> TabEvents {
     let mut ev = TabEvents::default();
     let state_key = ("shell", "tab-bar");
     let mut state = ui.local(state_key, TabBarState::default);
+
+    let pointer = ui.pointer();
+    let pointer_down = ui.input().down;
+    let mut suppress_activate = false;
+    if !pointer_down {
+        if let Some(drag) = state.drag.take()
+            && drag.active
+        {
+            suppress_activate = true;
+        }
+    } else if let Some(drag) = state.drag
+        && !tabs.contains(&drag.tool)
+    {
+        state.drag = None;
+    }
 
     // Horizontal wheel scrolling (vertical wheel scrolls horizontally over the tab bar, as Winc).
     let wheel = if ui.input().scroll_x != 0.0 {
@@ -105,6 +152,8 @@ pub fn show(
     let mut next_hovered_plus = false;
     let mut next_hovered_list = false;
     let mut active_tab_rect: Option<cpui::Rect> = None;
+    let mut next_rects: Vec<(ToolId, cpui::Rect)> = Vec::with_capacity(tabs.len());
+    let active_drag_tool = state.drag.filter(|d| d.active).map(|d| d.tool);
 
     let (strip_area_resp, viewport_resp, tabs_only_resp) = ui
         .row()
@@ -151,49 +200,75 @@ pub fn show(
                                 .items_center()
                                 .offset(-state.scroll.round(), 0)
                                 .children(|ui| {
-                                    let (_, tabs_only_resp) =
-                                        ui.row().h_fill().items_center().children_with_response(
-                                            |ui| {
-                                                for (i, &id) in tabs.iter().enumerate() {
-                                                    if i > 0 {
-                                                        let show_line =
-                                                            is_plain(Page::Tool(tabs[i - 1]))
-                                                                && is_plain(Page::Tool(id));
-                                                        divider(ui, !show_line);
-                                                    }
-                                                    let current = page == Page::Tool(id);
-                                                    let tab_was_hovered =
-                                                        state.hovered == Some(Page::Tool(id));
-                                                    let close_was_hovered =
-                                                        state.hovered_close == Some(id);
-                                                    let out = ui.key(("tab", id), |ui| {
-                                                        tool_tab(
-                                                            ui,
-                                                            id,
-                                                            current,
-                                                            tab_was_hovered,
-                                                            close_was_hovered,
-                                                            tabs.len(),
-                                                            &mut ev,
-                                                        )
-                                                    });
-                                                    if out.tab_hovered {
-                                                        next_hovered = Some(Page::Tool(id));
-                                                    }
-                                                    if out.close_hovered {
-                                                        next_hovered_close = Some(id);
-                                                    }
-                                                    if current {
-                                                        active_tab_rect = Some(out.rect);
-                                                    }
-                                                    if out.closed {
-                                                        ev.close = Some(id);
-                                                    } else if out.clicked {
-                                                        ev.activate = Some(Page::Tool(id));
-                                                    }
+                                    let (_, tabs_only_resp) = ui
+                                        .row()
+                                        .h_fill()
+                                        .items_center()
+                                        .children_with_response(|ui| {
+                                            for (i, &id) in tabs.iter().enumerate() {
+                                                if i > 0 {
+                                                    let show_line =
+                                                        is_plain(Page::Tool(tabs[i - 1]))
+                                                            && is_plain(Page::Tool(id));
+                                                    divider(ui, !show_line);
                                                 }
-                                            },
-                                        );
+                                                let current = page == Page::Tool(id);
+                                                let tab_was_hovered =
+                                                    state.hovered == Some(Page::Tool(id));
+                                                let close_was_hovered =
+                                                    state.hovered_close == Some(id);
+                                                let being_dragged = active_drag_tool == Some(id);
+                                                let has_right = i + 1 < tabs.len();
+                                                let out = ui.key(("tab", id), |ui| {
+                                                    tool_tab(
+                                                        ui,
+                                                        id,
+                                                        current,
+                                                        tab_was_hovered,
+                                                        close_was_hovered,
+                                                        being_dragged,
+                                                        has_right,
+                                                        can_reopen,
+                                                        tabs.len(),
+                                                        &mut ev,
+                                                    )
+                                                });
+                                                next_rects.push((id, out.rect));
+                                                if out.tab_hovered {
+                                                    next_hovered = Some(Page::Tool(id));
+                                                }
+                                                if out.close_hovered {
+                                                    next_hovered_close = Some(id);
+                                                }
+                                                if current {
+                                                    active_tab_rect = Some(out.rect);
+                                                }
+                                                if middle_clicked
+                                                    && ev.close.is_none()
+                                                    && pointer_in_rect(pointer, out.rect)
+                                                {
+                                                    ev.close = Some(id);
+                                                }
+                                                if out.pressed
+                                                    && pointer_down
+                                                    && !out.close_hovered
+                                                    && !out.closed
+                                                    && state.drag.is_none()
+                                                    && let Some((px, _)) = pointer
+                                                {
+                                                    state.drag = Some(DragState {
+                                                        tool: id,
+                                                        start_x: px,
+                                                        active: false,
+                                                    });
+                                                }
+                                                if out.closed {
+                                                    ev.close = Some(id);
+                                                } else if out.clicked && !suppress_activate {
+                                                    ev.activate = Some(Page::Tool(id));
+                                                }
+                                            }
+                                        });
 
                                     if !state.overflow {
                                         if !tabs.is_empty() {
@@ -219,7 +294,7 @@ pub fn show(
                         }
                         ui.row().w(TAB_LIST_GAP).children(|_| {});
                         next_hovered_list =
-                            overflow_menu(ui, page, tabs, state.hovered_list, &mut ev);
+                            overflow_menu(ui, page, tabs, state.hovered_list, can_reopen, &mut ev);
                     }
 
                     (viewport_resp, tabs_only_resp)
@@ -279,6 +354,50 @@ pub fn show(
         || next_hovered_list != state.hovered_list;
     if hover_changed {
         ui.request_repaint();
+    }
+
+    // Drag-to-reorder: cross a neighbor's center while dragging to swap tabs smoothly.
+    if pointer_down
+        && let Some(mut drag) = state.drag
+        && let Some((px, _)) = pointer
+    {
+        if !drag.active && (px - drag.start_x).abs() >= DRAG_THRESHOLD {
+            drag.active = true;
+            ui.request_repaint();
+        }
+        if drag.active {
+            ui.set_cursor(CursorIcon::Grabbing);
+            if let Some(cur_idx) = tabs.iter().position(|&id| id == drag.tool)
+                && state.tab_rects.len() == tabs.len()
+                && state.tab_rects[cur_idx].0 == drag.tool
+            {
+                let mut target = cur_idx;
+                if cur_idx > 0 {
+                    let left = state.tab_rects[cur_idx - 1].1;
+                    if px < left.x + left.w * 0.5 {
+                        target = cur_idx - 1;
+                    }
+                }
+                if target == cur_idx && cur_idx + 1 < tabs.len() {
+                    let right = state.tab_rects[cur_idx + 1].1;
+                    if px > right.x + right.w * 0.5 {
+                        target = cur_idx + 1;
+                    }
+                }
+                if target != cur_idx {
+                    ev.reorder = Some((cur_idx, target));
+                    ui.request_repaint();
+                }
+            }
+        }
+        state.drag = Some(drag);
+    }
+
+    if ev.reorder.is_some() {
+        // Wait for the next frame's real layout before allowing another neighbor swap.
+        state.tab_rects.clear();
+    } else {
+        state.tab_rects = next_rects;
     }
 
     state.hovered = next_hovered;
@@ -348,6 +467,7 @@ fn home_tab(ui: &mut Ui<'_>, current: bool) -> (bool, bool) {
 
 struct TabOutput {
     clicked: bool,
+    pressed: bool,
     closed: bool,
     tab_hovered: bool,
     close_hovered: bool,
@@ -356,12 +476,16 @@ struct TabOutput {
 
 /// One tool tab capsule (Winc `draw_tab`): borderless, 26 px tall, 80–180 px wide, circular 16 px
 /// close button visible only when active or hovered, plus right-click context menu.
+#[allow(clippy::too_many_arguments)]
 fn tool_tab(
     ui: &mut Ui<'_>,
     id: ToolId,
     current: bool,
     tab_was_hovered: bool,
     close_was_hovered: bool,
+    being_dragged: bool,
+    has_right: bool,
+    can_reopen: bool,
     total_tabs: usize,
     ev: &mut TabEvents,
 ) -> TabOutput {
@@ -369,13 +493,14 @@ fn tool_tab(
     let m = meta(id);
     let hover = theme::hover_bg(&t);
     let dim = theme::text_dim(&t);
-    let fill = if current {
+    let accent = theme::accent_line(&t);
+    let fill = if current || being_dragged {
         theme::tab_fill(&t)
     } else {
         t.surface.alpha(0.0)
     };
-    let (icon_color, text_color) = if current {
-        (theme::accent_line(&t), t.foreground)
+    let (icon_color, text_color) = if current || being_dragged {
+        (accent, t.foreground)
     } else {
         (t.muted_foreground, t.muted_foreground)
     };
@@ -390,7 +515,8 @@ fn tool_tab(
         .max_w(TAB_MAX_W)
         .rounded(TAB_RADIUS)
         .bg(fill)
-        .when(!current, |r| r.hover(|s| s.bg(hover)))
+        .when(being_dragged, |r| r.border(1, accent).opacity(0.8))
+        .when(!current && !being_dragged, |r| r.hover(|s| s.bg(hover)))
         .children_with_response(|ui| {
             ui.row()
                 .w_fill()
@@ -441,13 +567,20 @@ fn tool_tab(
     if outer.rect().w >= TAB_MAX_W - 0.5 {
         ui.tooltip(&hit, i18n::msg(m.name_id));
     }
-    if outer.hovered() {
+    if outer.hovered() && !being_dragged {
         ui.set_cursor(CursorIcon::Pointer);
     }
 
     ui.context_menu(&hit).children(|ui| {
         if ui.menu_item(t!("app-tab-close")).clicked() {
             ev.close = Some(id);
+        }
+        if ui
+            .menu_item(t!("app-tab-close-right"))
+            .disabled(!has_right)
+            .clicked()
+        {
+            ev.close_right = Some(id);
         }
         if ui
             .menu_item(t!("app-tab-close-others"))
@@ -459,10 +592,19 @@ fn tool_tab(
         if ui.menu_item(t!("app-tab-close-all")).clicked() {
             ev.close_all = true;
         }
+        ui.menu_separator();
+        if ui
+            .menu_item(t!("app-tab-reopen"))
+            .disabled(!can_reopen)
+            .clicked()
+        {
+            ev.reopen_closed = true;
+        }
     });
 
     TabOutput {
         clicked: hit.clicked(),
+        pressed: hit.pressed(),
         closed,
         tab_hovered: outer.hovered(),
         close_hovered,
@@ -477,12 +619,13 @@ fn new_tab_button(ui: &mut Ui<'_>, was_hovered: bool) -> Response {
     top_bar_icon_button(ui, IconName::Plus, 13.0, &label, was_hovered)
 }
 
-/// `⌄` menu listing every open tab, plus close-others / close-all. Returns whether hovered.
+/// `⌄` menu listing every open tab, plus close-others / close-all / reopen. Returns whether hovered.
 fn overflow_menu(
     ui: &mut Ui<'_>,
     page: Page,
     tabs: &[ToolId],
     was_hovered: bool,
+    can_reopen: bool,
     ev: &mut TabEvents,
 ) -> bool {
     let label = t!("app-tab-list").to_string();
@@ -505,6 +648,13 @@ fn overflow_menu(
                 });
             }
             ui.menu_separator();
+            if ui
+                .menu_item(t!("app-tab-reopen"))
+                .disabled(!can_reopen)
+                .clicked()
+            {
+                ev.reopen_closed = true;
+            }
             let active_tool = match page {
                 Page::Tool(id) => Some(id),
                 Page::Home => None,

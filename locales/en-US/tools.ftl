@@ -3,12 +3,20 @@
 # Converters
 tool-json-yaml = JSON ↔ YAML
     .desc = Convert between JSON and YAML while preserving key order.
+tool-json-toml = JSON ↔ TOML
+    .desc = Convert between JSON objects and TOML configuration files.
+tool-csv-json = CSV ↔ JSON
+    .desc = Convert between RFC 4180 CSV and JSON with native table preview.
 tool-timestamp = Timestamp Converter
     .desc = Convert Unix timestamps and human-readable dates across time zones.
 tool-number-base = Number Base Converter
     .desc = Convert arbitrary-precision numbers between BIN, OCT, DEC, and HEX.
 tool-cron = Cron Parser
     .desc = Parse cron expressions and preview upcoming execution times.
+tool-ip-cidr = IP / CIDR Calculator
+    .desc = Calculate IPv4/IPv6 subnets, address ranges, containment, and splits.
+tool-chmod = Chmod Calculator
+    .desc = Convert Unix file permissions between checkboxes, octal, and symbolic modes.
 
 # Encoders / Decoders
 tool-base64-text = Base64 Text
@@ -22,7 +30,9 @@ tool-html = HTML Entities
 tool-gzip = GZip Compressor
     .desc = Compress text to Base64 GZip or decompress GZip payloads.
 tool-jwt = JWT Debugger
-    .desc = Decode, verify HS256/384/512 signatures, and encode JSON Web Tokens.
+    .desc = Decode, verify HS/RS/ES signatures (secret, PEM, or JWK), and encode JWTs.
+tool-cert-inspector = X.509 Certificate Inspector
+    .desc = Inspect PEM/DER certificates: subject, issuer, SANs, validity, and fingerprints.
 tool-qr = QR Code Generator
     .desc = Generate crisp QR codes with configurable error correction and PNG export.
 tool-escape = String Escape / Unescape
@@ -45,10 +55,14 @@ tool-lorem = Lorem Ipsum
     .desc = Generate Latin or Chinese placeholder words, sentences, and paragraphs.
 tool-password = Password Generator
     .desc = Generate cryptographically strong passwords with entropy estimation.
+tool-json-to-code = JSON → Code Types
+    .desc = Generate TypeScript, Rust, Go, and Python types directly from JSON.
 
 # Graphics
 tool-color = Color Converter
     .desc = Pick colors, convert between HEX/RGB/HSL/HSV/CMYK, and check WCAG contrast.
+tool-color-blindness = Color Blindness Simulator
+    .desc = Preview how colors and PNG images appear under 7 color vision deficiencies.
 
 # Testers
 tool-regex = Regex Tester
@@ -81,6 +95,10 @@ json-view-text = Text
 json-view-tree = Tree
 json-tree-truncated = Tree view shows the first { $limit } nodes for smooth rendering.
 json-tree-empty = Enter valid JSON to browse its tree structure.
+json-tree-search = Filter keys, values, or paths…
+json-tree-no-match = No nodes match the current filter.
+json-tree-copy-path = Copy JSONPath
+json-tree-copy-value = Copy node JSON
 
 # JSON <-> YAML
 json-yaml-direction = Conversion Direction
@@ -122,10 +140,12 @@ jwt-algorithm = Algorithm
 jwt-secret = Secret Key
 jwt-secret-placeholder = Enter HMAC signing secret…
 jwt-secret-base64 = Secret is Base64 encoded
+jwt-pubkey = Public Key (PEM / X.509 / JWK)
+jwt-pubkey-hint = Supports SPKI PUBLIC KEY, RSA PUBLIC KEY, X.509 CERTIFICATE PEM, JWK, and JWKS JSON.
 jwt-sig-valid = Signature Verified
 jwt-sig-invalid = Invalid Signature
-jwt-sig-unverified = Enter secret to verify
-jwt-sig-unsupported = Asymmetric algorithms (RS/ES/PS) verification is not supported offline yet.
+jwt-sig-unverified = Enter key to verify
+jwt-sig-unsupported = Verification for this algorithm is not supported offline yet (supports HS256/384/512, RS256/384/512, ES256/384).
 
 # Hash / Checksum
 hash-tab-text = Text
@@ -207,6 +227,19 @@ regex-col-groups = Capture Groups
 regex-replace-section = Replace
 regex-replace-placeholder = Supports $1, $2, ${name}…
 regex-replace-output = Replaced Output
+regex-presets = Presets
+regex-preset-email = Email Address
+regex-preset-url = HTTP / HTTPS URL
+regex-preset-ipv4 = IPv4 Address
+regex-preset-iso-date = ISO Date (YYYY-MM-DD)
+regex-preset-semver = Semantic Version
+regex-preset-uuid = UUID
+regex-preset-hex-color = HEX Color
+regex-preset-cn-phone = Chinese Mobile Phone
+regex-cheatsheet = Regex Syntax Quick Reference
+regex-cheatsheet-classes = Classes: . any | \d digit | \w word | \s space | [a-z] set | [^0-9] negated
+regex-cheatsheet-quantifiers = Quantifiers: * 0+ | + 1+ | ? 0/1 | {"{"}n,m{"}"} range | *? +? lazy | ^ $ \b anchors
+regex-cheatsheet-groups = Groups: (abc) capture | (?P<name>abc) named | (?:abc) non-capturing | a|b alternation
 
 # Text Utilities
 textu-case-group = Case Conversion
@@ -380,3 +413,135 @@ b64img-data-uri-desc = Prepend data:image/...;base64, header.
 b64img-drop-hint = Choose an image file or drag and drop one onto the window.
 b64img-no-preview = Preview supports PNG and JPEG. You can still inspect metadata and save the decoded file.
 b64img-save-image = Save Image
+
+# JSON <-> TOML
+json-toml-j2t = JSON → TOML
+json-toml-t2j = TOML → JSON
+
+# CSV <-> JSON
+csv-c2j = CSV → JSON
+csv-j2c = JSON → CSV
+csv-delimiter = Delimiter
+csv-delim-comma = Comma (,)
+csv-delim-semicolon = Semicolon (;)
+csv-delim-tab = Tab (\t)
+csv-delim-pipe = Pipe (|)
+csv-header = First Row Header
+csv-header-desc = Use the first CSV row as JSON object keys.
+csv-infer = Infer Types
+csv-infer-desc = Parse numbers, booleans, and null instead of keeping all values as strings.
+csv-view-text = Text
+csv-view-table = Table Preview
+csv-table-empty = Enter valid CSV or JSON to preview the table.
+csv-table-truncated = Showing the first { $rows } rows × { $cols } columns.
+
+# IP / CIDR Calculator
+ipcidr-input = IP / CIDR Input
+ipcidr-input-placeholder = e.g. 192.168.10.42/24, 10.0.0.1 255.255.0.0, or 2001:db8::/64
+ipcidr-overview = Subnet Details
+ipcidr-canonical = Canonical CIDR
+ipcidr-network = Network Address
+ipcidr-broadcast = Broadcast Address
+ipcidr-usable-range = Usable Host Range
+ipcidr-netmask = Subnet Mask
+ipcidr-wildcard = Wildcard Mask
+ipcidr-total = Total Addresses
+ipcidr-usable = Usable Hosts
+ipcidr-integer = Integer Value
+ipcidr-binary-ip = Binary IP
+ipcidr-binary-mask = Binary Mask
+ipcidr-class-loopback = Loopback
+ipcidr-class-private = Private
+ipcidr-class-link-local = Link-Local
+ipcidr-class-cgnat = CGNAT (RFC 6598)
+ipcidr-class-doc = Documentation
+ipcidr-class-multicast = Multicast
+ipcidr-class-broadcast = Broadcast
+ipcidr-class-unspecified = Unspecified
+ipcidr-class-ula = Unique Local (ULA)
+ipcidr-class-public = Public
+ipcidr-contains-section = IP Containment Check
+ipcidr-contains-placeholder = Enter an IP address to test membership in this subnet…
+ipcidr-contains-yes = Inside Subnet
+ipcidr-contains-no = Outside Subnet
+ipcidr-split-section = Subnet Split
+ipcidr-split-prefix = Target Prefix
+ipcidr-split-summary = { $total } subnets (showing { $shown })
+ipcidr-col-cidr = Subnet CIDR
+ipcidr-col-range = Usable Range
+ipcidr-col-broadcast = Broadcast
+
+# Chmod Calculator
+chmod-input = Mode Input
+chmod-input-placeholder = e.g. 755, 0644, rwxr-xr-x, or -rw-r--r--
+chmod-filename = Target Path
+chmod-filename-placeholder = script.sh
+chmod-matrix = Permission Matrix
+chmod-col-scope = Scope
+chmod-read = Read (4)
+chmod-write = Write (2)
+chmod-exec = Execute (1)
+chmod-owner = Owner (u)
+chmod-group = Group (g)
+chmod-other = Other (o)
+chmod-special = Special Bits
+chmod-setuid = SetUID (4000)
+chmod-setgid = SetGID (2000)
+chmod-sticky = Sticky Bit (1000)
+chmod-presets = Common Presets
+chmod-results = Computed Modes
+chmod-octal = Octal
+chmod-octal-padded = 4-Digit Octal
+chmod-symbolic = Symbolic (ls -l)
+chmod-clause = Symbolic Clause
+chmod-cmd = Shell Command
+
+# X.509 Certificate Inspector
+cert-input = PEM Certificate
+cert-select = Certificate #{ $index } of { $total }
+cert-open-file = Open Certificate File
+cert-status-valid = Valid ({ $days }d left)
+cert-status-expired = Expired ({ $days }d ago)
+cert-status-not-yet = Not yet valid (in { $days }d)
+cert-summary = Certificate Summary
+cert-version = Version
+cert-serial = Serial Number
+cert-sig-alg = Signature Algorithm
+cert-subject = Subject
+cert-issuer = Issuer
+cert-not-before = Valid From
+cert-not-after = Valid Until
+cert-pubkey = Public Key
+cert-ca = Basic Constraints
+cert-ca-yes = CA Certificate
+cert-ca-no = End-Entity (Not CA)
+cert-san = Subject Alternative Names
+cert-key-usage = Key Usage
+cert-eku = Extended Key Usage
+cert-fingerprints = Fingerprints
+cert-empty = Paste a PEM certificate or drop a .pem / .crt / .der file to inspect it.
+
+# JSON -> Code Types
+jcode-lang = Language
+jcode-root = Root Type Name
+jcode-all-opt = All Optional
+jcode-all-opt-desc = Mark every generated field as optional / nullable.
+
+# Color Blindness Simulator
+cb-kind = Vision Deficiency
+cb-kind-protanopia = Protanopia (Red-Blind)
+cb-kind-protanomaly = Protanomaly (Red-Weak)
+cb-kind-deuteranopia = Deuteranopia (Green-Blind)
+cb-kind-deuteranomaly = Deuteranomaly (Green-Weak)
+cb-kind-tritanopia = Tritanopia (Blue-Blind)
+cb-kind-tritanomaly = Tritanomaly (Blue-Weak)
+cb-kind-achromatopsia = Achromatopsia (Monochrome)
+cb-open-png = Open PNG
+cb-reset-chart = Test Chart
+cb-save-png = Save Simulated PNG
+cb-original = Original
+cb-simulated = Simulated
+cb-palette-section = Single Color Simulation
+cb-palette-input = Test Color
+cb-palette-orig = Original HEX
+cb-palette-sim = Simulated HEX

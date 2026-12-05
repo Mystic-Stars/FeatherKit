@@ -194,6 +194,77 @@ fn tab_bar_plus_opens_quick_search_and_close_button_closes_tab() {
 }
 
 #[test]
+fn tab_number_shortcuts_and_reopen_closed_tab() {
+    let mut h = Harness::new();
+    h.app.open_tool_with_text(ToolId::Hash, "a");
+    h.app.open_tool_with_text(ToolId::Uuid, "");
+    h.app.open_tool_with_text(ToolId::Jwt, "");
+    h.frames(2);
+    assert_eq!(
+        h.app.settings().open_tabs,
+        vec![ToolId::Hash, ToolId::Uuid, ToolId::Jwt]
+    );
+
+    h.shortcut("ctrl-1");
+    assert_eq!(h.app.page(), Page::Tool(ToolId::Hash));
+    h.shortcut("ctrl-2");
+    assert_eq!(h.app.page(), Page::Tool(ToolId::Uuid));
+    h.shortcut("ctrl-9");
+    assert_eq!(h.app.page(), Page::Tool(ToolId::Jwt));
+
+    // Close active tab (Jwt), then reopen it via Ctrl+Shift+R.
+    h.shortcut("ctrl-w");
+    assert_eq!(h.app.settings().open_tabs, vec![ToolId::Hash, ToolId::Uuid]);
+    h.shortcut("ctrl-shift-r");
+    assert_eq!(h.app.page(), Page::Tool(ToolId::Jwt));
+    assert_eq!(
+        h.app.settings().open_tabs,
+        vec![ToolId::Hash, ToolId::Uuid, ToolId::Jwt]
+    );
+}
+
+#[test]
+fn tab_middle_click_closes_hovered_tab() {
+    let mut h = Harness::new();
+    h.app.open_tool_with_text(ToolId::Hash, "a");
+    h.app.open_tool_with_text(ToolId::Uuid, "");
+    h.frames(3);
+    assert_eq!(h.app.settings().open_tabs, vec![ToolId::Hash, ToolId::Uuid]);
+
+    // Hover over the first tab (Hash) and trigger a middle click.
+    h.ctx.input.pointer = Some((335.0, 60.0));
+    h.frames(1);
+    h.app.trigger_middle_click_for_test();
+    h.frames(2);
+    assert_eq!(h.app.settings().open_tabs, vec![ToolId::Uuid]);
+    assert_eq!(h.app.page(), Page::Tool(ToolId::Uuid));
+}
+
+#[test]
+fn tab_drag_reorders_tabs() {
+    let mut h = Harness::new();
+    h.app.open_tool_with_text(ToolId::Hash, "a");
+    h.app.open_tool_with_text(ToolId::Uuid, "");
+    h.frames(3);
+    assert_eq!(h.app.settings().open_tabs, vec![ToolId::Hash, ToolId::Uuid]);
+
+    // Press on the first tab (Hash) and drag past the center of the second tab (Uuid).
+    // Each long English tab caps at 180 px (first: 311..491, second: 495..675, center ~585).
+    h.ctx.input.pointer = Some((350.0, 60.0));
+    h.frames(1);
+    h.ctx.input.pressed = true;
+    h.ctx.input.down = true;
+    h.frames(1);
+    h.ctx.input.pointer = Some((620.0, 60.0));
+    h.frames(3);
+    h.ctx.input.released = true;
+    h.ctx.input.down = false;
+    h.frames(2);
+
+    assert_eq!(h.app.settings().open_tabs, vec![ToolId::Uuid, ToolId::Hash]);
+}
+
+#[test]
 fn sidebar_scroll_handles_wheel_thumb_drag_and_modal_isolation() {
     let mut h = Harness::new();
     // Hover over the sidebar and scroll down with the wheel; then click a tool that scrolled into

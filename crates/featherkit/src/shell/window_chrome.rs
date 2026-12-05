@@ -29,7 +29,7 @@ mod imp {
         DwmSetWindowAttribute,
     };
     use windows_sys::Win32::Graphics::Gdi::{
-        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+        GetMonitorInfoW, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
     };
     use windows_sys::Win32::System::Threading::GetCurrentThreadId;
     use windows_sys::Win32::UI::Controls::MARGINS;
@@ -39,14 +39,15 @@ mod imp {
         GetWindowLongW, GetWindowRect, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTLEFT, HTRIGHT,
         HTTOP, HTTOPLEFT, HTTOPRIGHT, IsZoomed, NCCALCSIZE_PARAMS, SM_CXFRAME, SM_CXPADDEDBORDER,
         SM_CYFRAME, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow, WM_NCACTIVATE,
-        WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WS_CAPTION, WS_THICKFRAME,
+        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow, WM_MBUTTONUP,
+        WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WS_CAPTION, WS_THICKFRAME,
     };
 
     const SUBCLASS_ID: usize = 0xFE47_0001;
 
     static ATTACHED_HWND: AtomicIsize = AtomicIsize::new(0);
     static BORDERLESS: AtomicBool = AtomicBool::new(false);
+    static MIDDLE_CLICKED: AtomicBool = AtomicBool::new(false);
 
     struct FindState {
         exact: HWND,
@@ -119,10 +120,19 @@ mod imp {
     ) -> LRESULT {
         if msg == WM_NCDESTROY {
             ATTACHED_HWND.store(0, Ordering::Release);
+            MIDDLE_CLICKED.store(false, Ordering::Release);
             // SAFETY: Removing our own subclass when the window is destroyed.
             unsafe {
                 RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);
                 return DefSubclassProc(hwnd, msg, wparam, lparam);
+            }
+        }
+
+        if msg == WM_MBUTTONUP {
+            MIDDLE_CLICKED.store(true, Ordering::Release);
+            // SAFETY: Requests a repaint of our own client area so the UI reads the event.
+            unsafe {
+                InvalidateRect(hwnd, std::ptr::null(), 0);
             }
         }
 
@@ -316,6 +326,10 @@ mod imp {
             }
         }
     }
+
+    pub fn take_middle_click() -> bool {
+        MIDDLE_CLICKED.swap(false, Ordering::AcqRel)
+    }
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -327,6 +341,9 @@ mod imp {
     }
     pub fn minimize() {}
     pub fn toggle_maximize() {}
+    pub fn take_middle_click() -> bool {
+        false
+    }
 }
 
 /// Attaches to the main native window (once) and applies the requested borderless state.
@@ -352,4 +369,9 @@ pub fn minimize() {
 /// Toggles the main window between maximized and restored states.
 pub fn toggle_maximize() {
     imp::toggle_maximize();
+}
+
+/// Consumes a pending middle mouse button click captured from the native window procedure.
+pub fn take_middle_click() -> bool {
+    imp::take_middle_click()
 }

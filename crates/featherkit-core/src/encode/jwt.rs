@@ -7,6 +7,7 @@ use jiff::Timestamp;
 use serde_json::Value;
 use sha2::{Sha256, Sha384, Sha512};
 
+use crate::encode::jwt_asymmetric::{AsymmetricAlg, verify_asymmetric};
 use crate::format::json::{JsonIndent, parse_json, serialize_value};
 use crate::{CoreError, CoreResult};
 
@@ -70,12 +71,25 @@ pub struct JwtClaim {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecodedJwt {
     pub algorithm: String,
+    pub key_id: Option<String>,
     pub header_json: String,
     pub payload_json: String,
     pub signing_input: String,
     pub signature_b64: String,
     pub claims: Vec<JwtClaim>,
     pub time_status: TokenTimeStatus,
+}
+
+impl DecodedJwt {
+    /// Returns `true` when the header algorithm uses asymmetric public-key verification (RS/ES).
+    pub fn is_asymmetric(&self) -> bool {
+        AsymmetricAlg::parse(&self.algorithm).is_some()
+    }
+
+    /// Returns `true` when FeatherKit supports verifying this JWT algorithm.
+    pub fn is_supported_verify_alg(&self) -> bool {
+        JwtAlg::parse(&self.algorithm).is_some() || self.is_asymmetric()
+    }
 }
 
 /// Decodes a JWT token without verifying its signature.
@@ -112,6 +126,10 @@ pub fn decode_jwt(token: &str) -> CoreResult<DecodedJwt> {
         .and_then(Value::as_str)
         .unwrap_or("unknown")
         .to_owned();
+    let key_id = header_val
+        .get("kid")
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned);
 
     let header_json = serialize_value(&header_val, JsonIndent::TwoSpaces)?;
     let payload_json = serialize_value(&payload_val, JsonIndent::TwoSpaces)?;
@@ -121,6 +139,7 @@ pub fn decode_jwt(token: &str) -> CoreResult<DecodedJwt> {
 
     Ok(DecodedJwt {
         algorithm,
+        key_id,
         header_json,
         payload_json,
         signing_input: format!("{}.{}", parts[0], parts[1]),
@@ -130,15 +149,41 @@ pub fn decode_jwt(token: &str) -> CoreResult<DecodedJwt> {
     })
 }
 
-/// Verifies a decoded JWT against `secret` (raw UTF-8 or Base64 when `secret_is_base64`).
-pub fn verify_jwt(decoded: &DecodedJwt, secret: &str, secret_is_base64: bool) -> VerifyStatus {
+/// Verifies a decoded JWT against `secret_or_pubkey`:
+/// - For `HS256`/`HS384`/`HS512`: raw UTF-8 secret or Base64 secret when `secret_is_base64`.
+/// - For `RS256`/`RS384`/`RS512`/`ES256`/`ES384`: SPKI PEM, RSA PKCS#1 PEM, X.509 PEM, JWK, or JWKS.
+pub fn verify_jwt(
+    decoded: &DecodedJwt,
+    secret_or_pubkey: &str,
+    secret_is_base64: bool,
+) -> VerifyStatus {
+    if let Some(asym) = AsymmetricAlg::parse(&decoded.algorithm) {
+        if secret_or_pubkey.trim().is_empty() {
+            return VerifyStatus::Unverified;
+        }
+        let Ok(sig_bytes) = decode_b64url(&decoded.signature_b64) else {
+            return VerifyStatus::Invalid;
+        };
+        return if verify_asymmetric(
+            asym,
+            secret_or_pubkey,
+            decoded.key_id.as_deref(),
+            decoded.signing_input.as_bytes(),
+            &sig_bytes,
+        ) {
+            VerifyStatus::Valid
+        } else {
+            VerifyStatus::Invalid
+        };
+    }
+
     let Some(alg) = JwtAlg::parse(&decoded.algorithm) else {
         return VerifyStatus::UnsupportedAlgorithm;
     };
-    if secret.is_empty() {
+    if secret_or_pubkey.is_empty() {
         return VerifyStatus::Unverified;
     }
-    let Ok(key_bytes) = resolve_secret(secret, secret_is_base64) else {
+    let Ok(key_bytes) = resolve_secret(secret_or_pubkey, secret_is_base64) else {
         return VerifyStatus::Invalid;
     };
     let Ok(expected_sig) = decode_b64url(&decoded.signature_b64) else {
@@ -340,8 +385,8 @@ mod tests {
     }
 
     #[test]
-    fn detects_expired_and_unsupported_alg() {
-        let h = URL_SAFE_NO_PAD.encode(r#"{"alg":"RS256","typ":"JWT"}"#);
+    fn detects_expired_es256_and_unsupported_alg() {
+        let h = URL_SAFE_NO_PAD.encode(r#"{"alg":"PS256","typ":"JWT"}"#);
         let p = URL_SAFE_NO_PAD.encode(r#"{"exp":1000}"#);
         let decoded = decode_jwt(&format!("{h}.{p}.sig")).unwrap();
         assert_eq!(decoded.time_status, TokenTimeStatus::Expired);
@@ -349,5 +394,13 @@ mod tests {
             verify_jwt(&decoded, "secret", false),
             VerifyStatus::UnsupportedAlgorithm
         );
+
+        // RFC 7515 A.3 ES256 end-to-end verification through decode_jwt + verify_jwt
+        let es256_token = "eyJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJqb2UiLA0KICJleHAiOjEzMDA4MTkzODAsDQogImh0dHA6Ly9leGFtcGxlLmNvbS9pc19yb290Ijp0cnVlfQ.DtEhU3ljbEg8L38VWAfUAqOyKAM6-Xx-F4GawxaepmXFCgfTjDxw5djxLa8ISlSApmWQxfKTUJqPP3-Kg6NU1Q";
+        let jwk = r#"{"kty":"EC","crv":"P-256","x":"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU","y":"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0"}"#;
+        let dec = decode_jwt(es256_token).unwrap();
+        assert!(dec.is_asymmetric());
+        assert_eq!(verify_jwt(&dec, "", false), VerifyStatus::Unverified);
+        assert_eq!(verify_jwt(&dec, jwk, false), VerifyStatus::Valid);
     }
 }

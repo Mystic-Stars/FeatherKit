@@ -9,6 +9,67 @@ pub const PREVIEW_CHAR_LIMIT: usize = 5000;
 /// Maximum number of matches collected into the UI table/preview.
 pub const MAX_MATCHES: usize = 500;
 
+/// A curated regular expression template with sample test text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegexPreset {
+    pub id: &'static str,
+    pub label_id: &'static str,
+    pub pattern: &'static str,
+    pub sample: &'static str,
+}
+
+/// Built-in common regular expression presets (localized via `label_id`).
+pub const REGEX_PRESETS: &[RegexPreset] = &[
+    RegexPreset {
+        id: "email",
+        label_id: "regex-preset-email",
+        pattern: r"(?P<user>[A-Za-z0-9._%+-]+)@(?P<domain>[A-Za-z0-9.-]+\.[A-Za-z]{2,})",
+        sample: "Contact ada@example.com or dev-team@featherkit.dev",
+    },
+    RegexPreset {
+        id: "url",
+        label_id: "regex-preset-url",
+        pattern: r"https?://[^\s/$.?#].[^\s]*",
+        sample: "Docs: https://cpui.io and https://github.com/Mystic-Stars/FeatherKit",
+    },
+    RegexPreset {
+        id: "ipv4",
+        label_id: "regex-preset-ipv4",
+        pattern: r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b",
+        sample: "Hosts: 192.168.1.1, 10.0.0.42, invalid 999.1.2.3",
+    },
+    RegexPreset {
+        id: "iso-date",
+        label_id: "regex-preset-iso-date",
+        pattern: r"\b(?P<year>\d{4})-(?P<month>0[1-9]|1[0-2])-(?P<day>0[1-9]|[12]\d|3[01])\b",
+        sample: "Released 2026-12-05, next milestone 2027-01-15",
+    },
+    RegexPreset {
+        id: "semver",
+        label_id: "regex-preset-semver",
+        pattern: r"\bv?(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)(?:-(?P<pre>[0-9A-Za-z.-]+))?",
+        sample: "Versions: v0.2.1, 1.0.0-rc.1, 2.14.3",
+    },
+    RegexPreset {
+        id: "uuid",
+        label_id: "regex-preset-uuid",
+        pattern: r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b",
+        sample: "id=550e8400-e29b-41d4-a716-446655440000",
+    },
+    RegexPreset {
+        id: "hex-color",
+        label_id: "regex-preset-hex-color",
+        pattern: r"#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b",
+        sample: "Palette: #2563EB, #0d9488, #fff",
+    },
+    RegexPreset {
+        id: "cn-phone",
+        label_id: "regex-preset-cn-phone",
+        pattern: r"\b1[3-9]\d{9}\b",
+        sample: "Phone: 13800138000, backup 18612345678",
+    },
+];
+
 /// Supported Rust `regex` flags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RegexFlags {
@@ -186,5 +247,18 @@ mod tests {
         .unwrap();
         assert_eq!(res.total_matches, 1);
         assert!(evaluate_regex("[unclosed", RegexFlags::default(), "abc", "").is_err());
+    }
+
+    #[test]
+    fn all_presets_compile_and_match_their_samples() {
+        for preset in REGEX_PRESETS {
+            let res = evaluate_regex(preset.pattern, RegexFlags::default(), preset.sample, "")
+                .unwrap_or_else(|e| panic!("preset {} failed: {e}", preset.id));
+            assert!(
+                res.total_matches >= 1,
+                "preset {} did not match its own sample",
+                preset.id
+            );
+        }
     }
 }

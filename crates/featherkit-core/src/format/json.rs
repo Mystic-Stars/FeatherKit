@@ -40,8 +40,59 @@ pub struct JsonTreeNode {
     pub id: usize,
     pub path: String,
     pub label: String,
+    pub value_json: String,
     pub kind: JsonNodeKind,
     pub children: Vec<JsonTreeNode>,
+}
+
+/// Filters `root` by a case-insensitive substring query against labels and JSONPaths,
+/// keeping every matching node along with its ancestor path.
+pub fn filter_json_tree(root: &JsonTreeNode, query: &str) -> Option<JsonTreeNode> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return Some(root.clone());
+    }
+    filter_node(root, &q)
+}
+
+fn filter_node(node: &JsonTreeNode, q: &str) -> Option<JsonTreeNode> {
+    let self_matches =
+        node.label.to_lowercase().contains(q) || node.path.to_lowercase().contains(q);
+    if self_matches {
+        return Some(node.clone());
+    }
+    let kept_children: Vec<JsonTreeNode> = node
+        .children
+        .iter()
+        .filter_map(|child| filter_node(child, q))
+        .collect();
+    if kept_children.is_empty() {
+        None
+    } else {
+        Some(JsonTreeNode {
+            id: node.id,
+            path: node.path.clone(),
+            label: node.label.clone(),
+            value_json: node.value_json.clone(),
+            kind: node.kind,
+            children: kept_children,
+        })
+    }
+}
+
+/// Formats an object property segment as RFC 9535 JSONPath (`.key` or `['key']`).
+fn append_jsonpath_key(base: &str, key: &str) -> String {
+    let mut chars = key.chars();
+    let simple = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if simple {
+        format!("{base}.{key}")
+    } else {
+        let escaped = key.replace('\\', "\\\\").replace('\'', "\\'");
+        format!("{base}['{escaped}']")
+    }
 }
 
 /// Parses a JSON string and returns a [`CoreError::Parse`] with line/column on error.
@@ -130,6 +181,8 @@ fn build_node(
         None => String::new(),
     };
 
+    let value_json = serde_json::to_string_pretty(value).unwrap_or_default();
+
     match value {
         Value::Object(map) => {
             let label = format!("{prefix}{{}} ({})", map.len());
@@ -139,7 +192,7 @@ fn build_node(
                     *truncated = true;
                     break;
                 }
-                let child_path = format!("{path}.{k}");
+                let child_path = append_jsonpath_key(path, k);
                 children.push(build_node(
                     v,
                     Some(k),
@@ -153,6 +206,7 @@ fn build_node(
                 id,
                 path: path.to_owned(),
                 label,
+                value_json,
                 kind: JsonNodeKind::Object,
                 children,
             }
@@ -180,6 +234,7 @@ fn build_node(
                 id,
                 path: path.to_owned(),
                 label,
+                value_json,
                 kind: JsonNodeKind::Array,
                 children,
             }
@@ -195,6 +250,7 @@ fn build_node(
                 id,
                 path: path.to_owned(),
                 label: format!("{prefix}{preview}"),
+                value_json,
                 kind: JsonNodeKind::String,
                 children: Vec::new(),
             }
@@ -203,6 +259,7 @@ fn build_node(
             id,
             path: path.to_owned(),
             label: format!("{prefix}{n}"),
+            value_json,
             kind: JsonNodeKind::Number,
             children: Vec::new(),
         },
@@ -210,6 +267,7 @@ fn build_node(
             id,
             path: path.to_owned(),
             label: format!("{prefix}{b}"),
+            value_json,
             kind: JsonNodeKind::Bool,
             children: Vec::new(),
         },
@@ -217,6 +275,7 @@ fn build_node(
             id,
             path: path.to_owned(),
             label: format!("{prefix}null"),
+            value_json,
             kind: JsonNodeKind::Null,
             children: Vec::new(),
         },
@@ -271,5 +330,19 @@ mod tests {
         let (root, truncated) = build_json_tree(&val, 4);
         assert!(truncated);
         assert_eq!(root.kind, JsonNodeKind::Object);
+    }
+
+    #[test]
+    fn tree_formats_special_jsonpath_and_filters() {
+        let val = serde_json::json!({"user-info": {"name": "Ada", "age": 30}, "other": 1});
+        let (root, _) = build_json_tree(&val, 100);
+        assert_eq!(root.children[0].path, "$['user-info']");
+        assert_eq!(root.children[0].children[0].path, "$['user-info'].name");
+        assert_eq!(root.children[0].children[0].value_json, "\"Ada\"");
+
+        let filtered = filter_json_tree(&root, "ada").unwrap();
+        assert_eq!(filtered.children.len(), 1);
+        assert_eq!(filtered.children[0].children.len(), 1);
+        assert!(filter_json_tree(&root, "nonexistent-xyz").is_none());
     }
 }

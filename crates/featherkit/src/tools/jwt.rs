@@ -270,9 +270,24 @@ impl JwtTool {
         }
 
         // Verification section
+        let is_asym = dec.is_asymmetric();
         w::group_section(ui, t!("jwt-verify-section"), |ui| {
             if self.verify_status == VerifyStatus::UnsupportedAlgorithm {
                 ui.alert(t!("jwt-sig-unsupported")).warning();
+            } else if is_asym {
+                let pubkey_spec = w::IoSpec::new("jwt-pubkey")
+                    .filter("PEM / JWK", &["pem", "crt", "cer", "pub", "json", "jwk"])
+                    .allow_swap(false);
+                if w::input_panel(
+                    ui,
+                    &pubkey_spec,
+                    t!("jwt-pubkey"),
+                    &mut self.verify_secret,
+                    5,
+                ) {
+                    self.decode_dirty = true;
+                }
+                ui.text(t!("jwt-pubkey-hint")).text_sm().muted();
             } else {
                 w::option_row(ui, IconName::Key, t!("jwt-secret"), None::<&str>, |ui| {
                     if ui

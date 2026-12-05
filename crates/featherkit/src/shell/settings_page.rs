@@ -182,11 +182,14 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ("app-settings", "Ctrl ,"),
     ("app-home", "Alt Home"),
     ("shortcut-copy-output", "Ctrl Shift C"),
+    ("shortcut-smart-paste", "Ctrl Shift V"),
     ("app-pin-off", "Ctrl Shift T"),
     ("shortcut-toggle-sidebar", "Ctrl B"),
     ("app-tab-close", "Ctrl W"),
+    ("shortcut-reopen-tab", "Ctrl Shift R"),
     ("shortcut-next-tab", "Ctrl Tab"),
     ("shortcut-prev-tab", "Ctrl Shift Tab"),
+    ("shortcut-tab-number", "Ctrl 1–9"),
 ];
 
 fn row_title(row: Row) -> &'static str {

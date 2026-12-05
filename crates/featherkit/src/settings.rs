@@ -245,6 +245,27 @@ impl Settings {
             .copied()
     }
 
+    /// Reorders the tab at `from` to `to`; returns `true` when the list order changed.
+    pub fn move_tab(&mut self, from: usize, to: usize) -> bool {
+        if from >= self.open_tabs.len() || to >= self.open_tabs.len() || from == to {
+            return false;
+        }
+        let item = self.open_tabs.remove(from);
+        self.open_tabs.insert(to, item);
+        true
+    }
+
+    /// Closes every tab to the right of `id` and returns the removed tabs in their original order.
+    pub fn close_tabs_to_right(&mut self, id: ToolId) -> Vec<ToolId> {
+        let Some(pos) = self.open_tabs.iter().position(|&t| t == id) else {
+            return Vec::new();
+        };
+        if pos + 1 >= self.open_tabs.len() {
+            return Vec::new();
+        }
+        self.open_tabs.split_off(pos + 1)
+    }
+
     /// Moves `id` to the front of `recent`, keeping at most [`MAX_RECENT_TOOLS`].
     pub fn push_recent(&mut self, id: ToolId) {
         self.recent.retain(|&item| item != id);
@@ -358,6 +379,28 @@ mod tests {
             s.open_tabs.last(),
             crate::registry::TOOLS.last().map(|m| &m.id)
         );
+    }
+
+    #[test]
+    fn tabs_move_and_close_to_right() {
+        let mut s = Settings::default();
+        s.open_tab(ToolId::Jwt);
+        s.open_tab(ToolId::Hash);
+        s.open_tab(ToolId::Uuid);
+        s.open_tab(ToolId::Url);
+
+        assert!(s.move_tab(0, 2));
+        assert_eq!(
+            s.open_tabs,
+            vec![ToolId::Hash, ToolId::Uuid, ToolId::Jwt, ToolId::Url]
+        );
+        assert!(!s.move_tab(1, 1));
+        assert!(!s.move_tab(0, 99));
+
+        let removed = s.close_tabs_to_right(ToolId::Uuid);
+        assert_eq!(removed, vec![ToolId::Jwt, ToolId::Url]);
+        assert_eq!(s.open_tabs, vec![ToolId::Hash, ToolId::Uuid]);
+        assert!(s.close_tabs_to_right(ToolId::Uuid).is_empty());
     }
 
     #[test]
