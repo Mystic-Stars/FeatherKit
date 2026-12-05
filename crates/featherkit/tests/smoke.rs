@@ -106,6 +106,97 @@ fn smoke_render_light_dark_wide_and_narrow() {
     render_all_pages(880.0, 620.0, AppearancePref::Dark, true);
 }
 
+#[test]
+fn text_utils_renders_across_locales_font_sizes_and_widths() {
+    i18n::translations().install();
+    let capture_dir = std::env::var_os("FEATHERKIT_SCREENSHOTS").map(|_| {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/screenshots");
+        fs::create_dir_all(&dir).expect("create screenshots dir");
+        dir
+    });
+
+    let cases = [
+        (
+            "text_utils_zh_13_light.png",
+            1200.0,
+            780.0,
+            1.5,
+            "zh-CN",
+            13.0,
+            false,
+            AppearancePref::Light,
+        ),
+        (
+            "text_utils_zh_15_light.png",
+            1360.0,
+            780.0,
+            1.25,
+            "zh-CN",
+            15.0,
+            false,
+            AppearancePref::Light,
+        ),
+        (
+            "text_utils_zh_18_dark.png",
+            1200.0,
+            780.0,
+            1.0,
+            "zh-CN",
+            18.0,
+            false,
+            AppearancePref::Dark,
+        ),
+        (
+            "text_utils_en_13_light.png",
+            1200.0,
+            780.0,
+            1.0,
+            "en-US",
+            13.0,
+            false,
+            AppearancePref::Light,
+        ),
+        (
+            "text_utils_en_18_compact_dark.png",
+            880.0,
+            620.0,
+            1.0,
+            "en-US",
+            18.0,
+            true,
+            AppearancePref::Dark,
+        ),
+    ];
+
+    for (file, w, h, scale, lang, font_size, compact, pref) in cases {
+        let mut app = FeatherKit::for_test();
+        app.settings_mut().language = Some(lang.to_owned());
+        app.settings_mut().font_size = font_size;
+        app.settings_mut().compact = compact;
+        app.settings_mut().appearance = pref;
+        app.open_tool_with_text(
+            ToolId::TextUtils,
+            "hello_world_example\nfeatherKit text utils",
+        );
+
+        let (light, dark) = theme::build_themes(app.settings());
+        let mut target = Offscreen::new(w, h, scale).expect("offscreen");
+        let mut ctx = Context::new(Theme::light());
+        ctx.set_themes(light, dark);
+        ctx.set_appearance(Appearance::from(pref));
+        ctx.set_keymap(actions::default_keymap());
+        let mut now = std::time::Instant::now();
+        for _ in 0..5 {
+            now += std::time::Duration::from_millis(67);
+            ctx.input.time = Some(now);
+            ctx.frame(&mut target, &mut app);
+        }
+        if let Some(dir) = &capture_dir {
+            save_snapshot(&target, &dir.join(file));
+        }
+    }
+}
+
 fn save_snapshot(target: &Offscreen, path: &Path) {
     let snap = target.snapshot();
     let mut rgba = Vec::with_capacity(snap.pixels.len() * 4);

@@ -1,6 +1,6 @@
 //! Text Utilities: case transforms, line operations, full/half width, and live statistics.
 
-use cpui::{IconName, Ui, t};
+use cpui::{Font, IconName, Ui, t};
 use featherkit_core::text::utils::{TextStats, TextTransform, apply_transform, compute_stats};
 
 use crate::tools::{Tool, ToolCx};
@@ -66,7 +66,19 @@ impl Tool for TextUtilsTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
         let mut clicked_transform: Option<TextTransform> = None;
 
-        let panel_bg = crate::theme::group_bg(&ui.theme());
+        let theme = ui.theme();
+        let panel_bg = crate::theme::group_bg(&theme);
+        let case_label = t!("textu-case-group").to_string();
+        let line_label = t!("textu-line-group").to_string();
+        let other_label = t!("textu-other-group").to_string();
+        let label_font = Font::ui(theme.font_size_sm);
+        let label_w = [&case_label, &line_label, &other_label]
+            .into_iter()
+            .map(|label| ui.font_system().measure(label_font, label))
+            .fold(0.0_f32, f32::max)
+            .ceil()
+            + 2.0;
+        let label_h = theme.control_height_sm;
         ui.column()
             .w_fill()
             .px(16)
@@ -76,7 +88,7 @@ impl Tool for TextUtilsTool {
             .rounded(crate::theme::RADIUS_PANEL)
             .children(|ui| {
                 // Case conversion buttons
-                transform_row(ui, t!("textu-case-group"), |ui| {
+                transform_row(ui, &case_label, label_w, label_h, |ui| {
                     let cases = [
                         ("UPPER", TextTransform::Upper),
                         ("lower", TextTransform::Lower),
@@ -103,7 +115,7 @@ impl Tool for TextUtilsTool {
                 });
 
                 // Line operation buttons
-                transform_row(ui, t!("textu-line-group"), |ui| {
+                transform_row(ui, &line_label, label_w, label_h, |ui| {
                     let ops = [
                         (t!("textu-sort-asc"), TextTransform::SortAsc),
                         (t!("textu-sort-desc"), TextTransform::SortDesc),
@@ -123,7 +135,7 @@ impl Tool for TextUtilsTool {
                 });
 
                 // Other transforms
-                transform_row(ui, t!("textu-other-group"), |ui| {
+                transform_row(ui, &other_label, label_w, label_h, |ui| {
                     let others = [
                         (t!("textu-reverse-text"), TextTransform::ReverseText),
                         (t!("textu-to-halfwidth"), TextTransform::ToHalfwidth),
@@ -199,13 +211,19 @@ impl Tool for TextUtilsTool {
 /// Renders one labeled family of transform buttons inside the palette card.
 fn transform_row(
     ui: &mut Ui<'_>,
-    label: impl std::fmt::Display,
+    label: &str,
+    label_w: f32,
+    label_h: f32,
     buttons: impl FnOnce(&mut Ui<'_>),
 ) {
     ui.row().w_fill().gap(12).items_start().children(|ui| {
-        ui.row().w(96).h(28).items_center().children(|ui| {
-            ui.text(label).text_sm().muted().truncate();
-        });
+        ui.row()
+            .w(label_w)
+            .h(label_h)
+            .items_center()
+            .children(|ui| {
+                ui.text(label).text_sm().muted().truncate();
+            });
         ui.flow().w_fill().gap(6).children(buttons);
     });
 }
