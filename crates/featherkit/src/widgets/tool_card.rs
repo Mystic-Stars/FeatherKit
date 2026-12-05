@@ -8,41 +8,43 @@ use crate::registry::ToolMeta;
 /// Renders a tool card; returns `true` when clicked.
 pub fn tool_card(ui: &mut Ui<'_>, meta: &ToolMeta, is_favorite: bool) -> bool {
     let t = ui.theme();
-    let icon_bg = t.accent.mix(t.background, 0.87);
-    let hover_bg = t.surface.mix(t.muted, 0.35);
-    let hover_border = t.accent.mix(t.border_strong, 0.55);
+    let icon_fg = t.foreground.mix(t.muted_foreground, 0.35);
+    let hover_bg = t.surface.mix(t.muted, 0.4);
 
     let (_, resp) = ui
         .card()
-        .min_h(106)
         .p(14)
-        .gap(8)
+        .gap(0)
         .shadow(0, 0, t.shadow)
         .hover(|s| {
             s.bg(hover_bg)
-                .border(1, hover_border)
-                .shadow(8, 2, t.shadow)
+                .border(1, t.border_strong)
+                .shadow(6, 1, t.shadow)
         })
         .active(|s| s.bg(t.muted))
         .children_with_response(|ui| {
-            ui.row().w_fill().items_center().gap(10).children(|ui| {
+            ui.row().w_fill().items_start().gap(12).children(|ui| {
                 ui.row()
-                    .size(32, 32)
+                    .size(34, 34)
                     .center()
-                    .bg(icon_bg)
+                    .bg(t.muted)
                     .rounded_md()
                     .children(|ui| {
-                        ui.icon(meta.icon).size(17).text_color(t.accent);
+                        ui.icon(meta.icon).size(17).text_color(icon_fg);
                     });
-                ui.text(i18n::msg(meta.name_id))
-                    .font_semibold()
-                    .w_fill()
-                    .truncate();
-                if is_favorite {
-                    ui.icon(IconName::Star).size(14).text_color(t.accent);
-                }
+                ui.column().w_fill().gap(3).children(|ui| {
+                    ui.row().w_fill().items_center().gap(6).children(|ui| {
+                        ui.text(i18n::msg(meta.name_id))
+                            .font_semibold()
+                            .w_fill()
+                            .truncate();
+                        if is_favorite {
+                            ui.icon(IconName::Star).size(13).text_color(t.accent);
+                        }
+                    });
+                    ui.text(i18n::msg(meta.desc_id)).text_sm().muted();
+                });
             });
-            ui.text(i18n::msg(meta.desc_id)).text_sm().muted();
         });
 
     if resp.hovered() {

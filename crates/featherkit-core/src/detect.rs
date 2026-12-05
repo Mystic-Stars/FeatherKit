@@ -1,6 +1,6 @@
 //! Smart clipboard content detection mapping text to ordered candidate tool keys.
 
-use crate::convert::cron::parse_cron;
+use crate::convert::cron::{DescribeLang, parse_cron};
 use crate::encode::base64::{Base64Options, decode_text};
 use crate::encode::base64_image::{ImageFormat, decode_image_base64};
 use crate::encode::gzip::decompress_text;
@@ -81,7 +81,7 @@ pub fn detect(text: &str) -> Vec<(&'static str, u8)> {
     // 9. Cron expression (5 or 6 space-separated fields)
     if looks_like_cron(trimmed) {
         let count = trimmed.split_whitespace().count();
-        if parse_cron(trimmed, count == 6, 5).is_ok() {
+        if parse_cron(trimmed, count == 6, 5, DescribeLang::English).is_ok() {
             push("cron", 85);
         }
     }

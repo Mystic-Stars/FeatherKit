@@ -7,6 +7,7 @@ pub mod io_panel;
 pub mod job;
 pub mod option_row;
 pub mod page;
+pub mod search_trigger;
 pub mod send_to;
 pub mod tool_card;
 
@@ -22,5 +23,6 @@ pub use option_row::option_row;
 pub use page::{
     block_title, format_byte_size, group, group_section, inline_field, section, toolbar,
 };
+pub use search_trigger::search_trigger;
 pub use send_to::send_to_menu;
 pub use tool_card::tool_card;

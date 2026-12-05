@@ -78,7 +78,6 @@ fn header_row(
 ) {
     let t = ui.theme();
     let icon_bg = t.accent.mix(t.background, 0.88);
-    let icon_border = t.accent.mix(t.border, 0.75);
 
     ui.row()
         .w_fill()
@@ -92,7 +91,6 @@ fn header_row(
                 .size(40, 40)
                 .center()
                 .bg(icon_bg)
-                .border(1, icon_border)
                 .rounded_lg()
                 .children(|ui| {
                     ui.icon(icon).size(20).text_color(t.accent);

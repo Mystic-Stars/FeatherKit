@@ -1,10 +1,38 @@
 //! Cron Expression Parser with upcoming schedule table and field breakdown.
 
 use cpui::{IconName, TableColumn, Ui, t};
-use featherkit_core::convert::cron::{CronAnalysis, parse_cron};
+use featherkit_core::convert::cron::{
+    CronAnalysis, CronField, CronFieldInfo, DescribeLang, TokenMeaning, parse_cron,
+};
+
+use crate::i18n;
 
 use crate::tools::{Tool, ToolCx};
 use crate::widgets as w;
+
+fn field_name(field: CronField) -> cpui::i18n::Message<'static> {
+    i18n::msg(match field {
+        CronField::Second => "cron-field-second",
+        CronField::Minute => "cron-field-minute",
+        CronField::Hour => "cron-field-hour",
+        CronField::DayOfMonth => "cron-field-dom",
+        CronField::Month => "cron-field-month",
+        CronField::DayOfWeek => "cron-field-dow",
+    })
+}
+
+fn field_meaning(f: &CronFieldInfo) -> String {
+    let (value, range) = (f.value.as_str(), f.range);
+    match &f.meaning {
+        TokenMeaning::Any => t!("cron-token-any", range = range),
+        TokenMeaning::Step(step) => t!("cron-token-step", step = step.as_str(), range = range),
+        TokenMeaning::SteppedRange => t!("cron-token-stepped", value = value),
+        TokenMeaning::List => t!("cron-token-list", value = value),
+        TokenMeaning::Range => t!("cron-token-range", value = value),
+        TokenMeaning::Exact => t!("cron-token-exact", value = value, range = range),
+    }
+    .to_string()
+}
 
 /// UI state for the Cron Parser tool.
 pub struct CronTool {
@@ -13,6 +41,8 @@ pub struct CronTool {
     count: u32,
     analysis: Option<CronAnalysis>,
     error: Option<String>,
+    /// UI language the current `analysis` description was produced in.
+    chinese: bool,
     dirty: bool,
 }
 
@@ -24,6 +54,7 @@ impl Default for CronTool {
             count: 10,
             analysis: None,
             error: None,
+            chinese: i18n::is_chinese(),
             dirty: false,
         };
         tool.recompute();
@@ -38,7 +69,12 @@ impl CronTool {
             self.analysis = None;
             return;
         }
-        match parse_cron(&self.expr, self.with_seconds, self.count as usize) {
+        let lang = if self.chinese {
+            DescribeLang::Chinese
+        } else {
+            DescribeLang::English
+        };
+        match parse_cron(&self.expr, self.with_seconds, self.count as usize, lang) {
             Ok(a) => self.analysis = Some(a),
             Err(err) => {
                 self.analysis = None;
@@ -50,6 +86,11 @@ impl CronTool {
 
 impl Tool for CronTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
+        if self.chinese != i18n::is_chinese() {
+            self.chinese = !self.chinese;
+            self.dirty = true;
+        }
+
         w::group(ui, |ui| {
             w::option_row(
                 ui,
@@ -98,11 +139,13 @@ impl Tool for CronTool {
             w::section(ui, t!("cron-next-runs"), |ui| {
                 let c_idx = t!("cron-col-index").to_string();
                 let c_time = t!("cron-col-time").to_string();
+                let c_day = t!("cron-col-weekday").to_string();
                 let c_rel = t!("cron-col-relative").to_string();
                 let cols = [
                     TableColumn::new(&c_idx).w(52),
                     TableColumn::new(&c_time).w_fill(),
-                    TableColumn::new(&c_rel).w(160),
+                    TableColumn::new(&c_day).w(96),
+                    TableColumn::new(&c_rel).w(180),
                 ];
                 let h = (analysis.occurrences.len() as f32 * 30.0 + 36.0).clamp(120.0, 320.0);
                 ui.table(&cols, analysis.occurrences.len())
@@ -111,7 +154,8 @@ impl Tool for CronTool {
                         let occ = &analysis.occurrences[i];
                         row.text(occ.index);
                         row.text(&occ.local_time).mono();
-                        row.text(&occ.relative).muted();
+                        row.text(i18n::weekday(occ.weekday));
+                        row.text(i18n::relative_time(occ.delta_secs)).muted();
                     });
             });
 
@@ -128,9 +172,9 @@ impl Tool for CronTool {
                 let h = (analysis.fields.len() as f32 * 30.0 + 36.0).clamp(120.0, 240.0);
                 ui.table(&cols, analysis.fields.len()).h(h).show(|row, i| {
                     let f = &analysis.fields[i];
-                    row.text(f.field).font_medium();
+                    row.text(field_name(f.field)).font_medium();
                     row.text(&f.value).mono();
-                    row.text(&f.meaning);
+                    row.text(field_meaning(f));
                 });
             });
         }

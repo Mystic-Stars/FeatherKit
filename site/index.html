@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FeatherKit · 轻如羽毛的离线开发者工具箱</title>
+  <meta name="description" content="FeatherKit 是用 Rust 构建的离线开发者工具箱：26 个常用工具，单文件即开即用，数据从不离开本机。">
+  <meta name="theme-color" content="#F4F5F7">
+  <link rel="icon" type="image/png" href="assets/favicon-32.png">
+  <link rel="preload" href="fonts/noto-serif-sc-500-subset.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/hero-paper.webp" as="image">
+  <link rel="stylesheet" href="vendor/lenis.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#tools">跳到正文</a>
+
+  <header class="nav" data-nav>
+    <div class="nav-inner">
+      <a class="brand" href="#top" aria-label="FeatherKit 首页">
+        <img src="assets/feather-64.png" width="28" height="28" alt="">
+        <span>FeatherKit</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#tools">工具</a>
+        <a href="#privacy">隐私</a>
+        <a href="#download">下载</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="nav-text" href="#download" data-link="source">GitHub</a>
+        <a class="btn btn-primary btn-sm" href="#download" data-link="download">下载</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-stage">
+        <img class="hero-bg" src="assets/hero-paper.webp" width="2048" height="1360" alt="" fetchpriority="high">
+
+        <div class="hero-copy">
+          <p class="eyebrow" data-intro><span class="dot" aria-hidden="true"></span>完全离线 · 零遥测</p>
+          <h1 id="hero-title" class="display display-xl" data-intro-title>
+            <span class="line"><span>轻如羽毛，</span></span>
+            <span class="line"><span>装下 26 个开发工具。</span></span>
+          </h1>
+          <p class="hero-sub" data-intro>Rust 原生渲染的离线工具箱，单文件即开即用，数据从不离开本机。</p>
+          <div class="actions" data-intro>
+            <a class="btn btn-primary" href="#download" data-link="download">下载 Windows 版</a>
+            <a class="btn btn-outline" href="#download" data-link="source">查看源码</a>
+          </div>
+        </div>
+
+        <figure class="hero-window">
+          <img src="assets/app-home@2x.webp" srcset="assets/app-home@1x.webp 1200w, assets/app-home@2x.webp 2400w" sizes="(max-width: 600px) 92vw, min(1120px, 86vw)" width="1200" height="780" decoding="async" alt="FeatherKit 主页：顶部搜索 26 个工具，剪贴板识别出 JSON 并建议用 JSON 格式化打开，下方是收藏与分类工具卡片。">
+        </figure>
+
+        <img class="hero-front" src="assets/hero-paper-front.webp" width="2048" height="1360" alt="">
+        <p class="hero-facts">26 个工具 · 单文件 · 0 网络请求 · 中文 / English</p>
+      </div>
+    </section>
+
+    <section class="tools" id="tools" aria-labelledby="tools-title">
+      <div class="container tools-grid">
+        <div class="tools-copy">
+          <div class="tabs" role="tablist" aria-label="工具分类" data-tabs>
+            <button role="tab" id="tab-convert" aria-controls="tools-panel" data-tab="convert">转换</button>
+            <button role="tab" id="tab-encode" aria-controls="tools-panel" data-tab="encode">编码</button>
+            <button role="tab" id="tab-format" aria-controls="tools-panel" data-tab="format">格式化</button>
+            <button role="tab" id="tab-generate" aria-controls="tools-panel" data-tab="generate">生成</button>
+            <button role="tab" id="tab-graphic" aria-controls="tools-panel" data-tab="graphic">图形</button>
+            <button role="tab" id="tab-test" aria-controls="tools-panel" data-tab="test">测试</button>
+            <button role="tab" id="tab-text" aria-controls="tools-panel" data-tab="text">文本</button>
+            <span class="tabs-indicator" aria-hidden="true"></span>
+          </div>
+
+          <h2 id="tools-title" class="display display-md" data-rise>
+            <span class="line"><span>七类工具，</span></span>
+            <span class="line"><span>一个窗口。</span></span>
+          </h2>
+
+          <div class="tools-panel" id="tools-panel" role="tabpanel" aria-live="polite">
+            <p class="tools-lead" data-panel-lead></p>
+            <p class="tools-count"><span class="num" data-panel-count></span><span class="unit">个工具</span></p>
+            <ul class="tool-list" data-panel-list></ul>
+          </div>
+        </div>
+
+        <figure class="art art-tools" data-reveal-img>
+          <img src="assets/categories-paper.webp" width="775" height="846" alt="">
+        </figure>
+      </div>
+    </section>
+
+    <section class="privacy" id="privacy" aria-labelledby="privacy-title">
+      <img class="privacy-paper" src="assets/manifesto-paper.webp" width="1536" height="284" alt="">
+      <div class="container privacy-inner">
+        <h2 id="privacy-title" class="display display-lg" data-rise>
+          <span class="line"><span>不联网，不追踪，</span></span>
+          <span class="line line-muted"><span>不打扰。</span></span>
+        </h2>
+        <p class="privacy-sub" data-fade>没有 WebView，没有遥测，没有后台服务——所有处理都在你的电脑上完成。</p>
+        <dl class="stats">
+          <div class="stat" data-fade>
+            <dt>内置工具</dt>
+            <dd><span class="num" data-count="26">26</span></dd>
+          </div>
+          <div class="stat" data-fade>
+            <dt>网络请求</dt>
+            <dd><span class="num">0</span><span class="dot" aria-hidden="true"></span></dd>
+          </div>
+          <div class="stat" data-fade>
+            <dt>界面语言</dt>
+            <dd><span class="num" data-count="2">2</span></dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="closing" id="download" aria-labelledby="download-title">
+      <div class="container closing-grid">
+        <div class="closing-copy">
+          <h2 id="download-title" class="display display-md" data-rise>
+            <span class="line"><span>一个文件，</span></span>
+            <span class="line"><span>就是全部。</span></span>
+          </h2>
+          <p class="closing-sub" data-fade>单文件可执行，也提供安装包。支持 Windows 10 / 11。</p>
+          <div class="actions" data-fade>
+            <a class="btn btn-primary" href="#download" data-link="download">下载 Windows 版</a>
+            <a class="btn btn-outline" href="#download" data-link="source">查看源码</a>
+          </div>
+          <p class="closing-meta" data-fade>v0.1.0 · MIT 许可 · 免费开源</p>
+        </div>
+        <figure class="art art-closing" data-reveal-img>
+          <img src="assets/closing-dusk.webp" width="746" height="535" alt="">
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand brand-lg" href="#top">
+          <img src="assets/feather-64.png" width="32" height="32" alt="">
+          <span>FeatherKit</span>
+        </a>
+        <p>轻量 · 离线 · 开源的开发者工具箱</p>
+        <p class="status"><span class="dot" aria-hidden="true"></span>v0.1.0 · MIT 许可</p>
+      </div>
+      <nav class="footer-cols" aria-label="页脚导航">
+        <div>
+          <h3>产品</h3>
+          <a href="#download" data-link="download">下载</a>
+          <a href="#download" data-link="changelog">更新日志</a>
+          <a href="#download" data-link="issues">反馈</a>
+        </div>
+        <div>
+          <h3>工具</h3>
+          <a href="#tools" data-goto-tab="convert">转换器</a>
+          <a href="#tools" data-goto-tab="encode">编码解码</a>
+          <a href="#tools" data-goto-tab="format">格式化</a>
+          <a href="#tools" data-goto-tab="generate">生成器</a>
+        </div>
+        <div>
+          <h3>资源</h3>
+          <a href="#privacy">隐私说明</a>
+          <a href="#download" data-link="notices">第三方许可</a>
+          <a href="#download" data-link="source">源代码</a>
+        </div>
+        <div>
+          <h3>致谢</h3>
+          <a href="https://devtoys.app" rel="noopener">DevToys</a>
+          <a href="https://cpui.io" rel="noopener">CPUI</a>
+        </div>
+      </nav>
+      <p class="copyright">© 2026 FeatherKit</p>
+    </div>
+  </footer>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="vendor/ScrollTrigger.min.js"></script>
+  <script src="vendor/lenis.min.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

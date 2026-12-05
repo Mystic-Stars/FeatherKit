@@ -76,7 +76,11 @@ impl Tool for GzipTool {
                     (Mode::Compress, t!("gzip-compress")),
                     (Mode::Decompress, t!("gzip-decompress")),
                 ];
-                if ui.tabs(&mut this.mode, &modes).changed() {
+                if ui
+                    .tabs(&mut this.mode, &modes)
+                    .tooltip(t!("gzip-mode-tip"))
+                    .changed()
+                {
                     this.dirty = true;
                 }
                 if this.mode == Mode::Compress {

@@ -96,7 +96,7 @@ FeatherKit/
 │     ├─ src/
 │     │  ├─ main.rs, lib.rs, app.rs, actions.rs, i18n.rs, settings.rs, theme.rs, registry.rs
 │     │  ├─ shell/            # titlebar, window_chrome, sidebar, header, home, welcome, settings_page, dialogs
-│     │  ├─ widgets/          # accent_picker, page, option_row, io_panel, fit, copy, send_to, job, tool_card
+│     │  ├─ widgets/          # accent_picker, page, option_row, io_panel, fit, copy, send_to, job, tool_card, search_trigger
 │     │  └─ tools/            # mod.rs（Tool trait + create()）及各工具模块
 │     └─ tests/
 │        ├─ smoke.rs          # Offscreen 冒烟测试（+ 可选 FEATHERKIT_SCREENSHOTS=1 截图）
@@ -199,7 +199,7 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 
 ## 8. UI 设计规范（简约 · 现代 · 易用）
 
-- **布局**：默认无边框自定义标题栏（支持在设置中切换回系统边框）+ 左侧可调宽/可折叠侧边栏（展开 208–320，默认 248；折叠 56；分类可折叠并持久化，收藏过的工具只在“收藏”里高亮）+ 右侧内容区（页头 + 可滚动正文，左右内边距 24、区块间距 20、控件间距 8/12）。主页首屏 = 搜索入口（打开 `Ctrl+K`）+ 检测剪贴板 + 检测横幅 + 收藏/最近 + 分类网格，不重复品牌大标题。
+- **布局**：默认无边框自定义标题栏（支持在设置中切换回系统边框）+ 左侧可调宽/可折叠侧边栏（展开 208–320，默认 248；折叠 56；分类可折叠并持久化，收藏过的工具只在“收藏”里高亮）+ 右侧内容区（页头 + 可滚动正文，左右内边距 24、区块间距 20、控件间距 8/12）。**搜索只有一个可见入口**：无边框模式下是标题栏居中的 `widgets::search_trigger`，系统边框模式下移到侧边栏顶部（折叠时为图标按钮），均打开 `Ctrl+K` 快速搜索；首页与侧边栏不再另放搜索框。主页首屏 = 剪贴板条（未检测 / 已识别两态同一外框）+ 最近使用（单行）+ 收藏 + 分类网格，不重复品牌大标题。
 - **主题**：只用主题 token（`background / surface / muted / border / accent / danger / success / warning …`），
   需要中间色用 `Color::mix`，**禁止硬编码颜色**（唯一例外：`theme.rs` 中的强调色预设与颜色工具预设）。默认 `BaseColor::Zinc`、
   强调色 `Blue`（`#2563EB`）、圆角 `with_radius(8.0)`、字号 14；支持紧凑模式 `compact()`。
@@ -209,7 +209,8 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 - **强调色纪律**：每屏最多一个实心 `primary` 主操作（生成、开始使用、检测横幅首选项）；“已收藏/已置顶/当前项”等状态用
   `ui.toggle(..)` 的按下态或默认 Secondary 按钮表达，不用实心强调色。
 - **配置项**：只有 1–3 个简单选项（模式/缩进/开关）的工具用 `widgets::toolbar`：左侧 `tabs` 分段、`inline_field`（图标+小号标签+控件）、
-  布尔值用 `ui.toggle(..).icon(..).outline()`，描述放 `tooltip`；右侧放状态与 `send_to_menu`（“发送到…”）。选项更多时用
+  布尔值用 `ui.toggle(..).icon(..).outline()`，描述放 `tooltip`；右侧放状态与 `send_to_menu`（“发送到…”）。模式切换分两种：**分段控件**（默认 `tabs`）只改变同一布局的处理方式（编码/解码、方向、粒度），
+  标签保持一两个词，方向等细节放 `tooltip`；**下划线标签**（`tabs().line()`）切换到不同的布局或子页面（JWT 解码/生成、哈希文本/文件、结果视图）。选项更多时用
   `widgets::group` / `group_section`：一张卡片内多行 `option_row`（左图标 + 标题/描述 + 右侧控件），行间自动细分隔线；工具配置组不加“配置”标题。
 - **结果值**（`value_row`）：放进 `group_section`，标签 `text_sm muted` 定宽 + 等宽可选中文本 + 复制图标；空值显示“—”。
 - **输入/输出**（`io_split`）：可用宽度 ≥ 840（`WIDE_BREAKPOINT`）时左右并排，否则上下堆叠，文本框自动填满可视高度。面板标题行固定 28 高：标题 + 状态（`IoSpec::stats/validity` → 有效徽标 + `大小 · 行数`）+ 操作；输入面板【粘贴】【打开文件】【清空】，输出面板【复制】【保存】，按钮用 `.ghost().small().icon(..)` 并配 `tooltip`。
@@ -217,7 +218,7 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 - **空状态**：无输入时输出区显示占位（placeholder 或 `ui.empty`），不显示错误。
 - **图标**：统一用 `IconName`，每个工具一个固定图标（见 `registry.rs`），同类操作同图标（复制=Copy，粘贴=Clipboard，
   清空=Eraser，打开=FileOpen，保存=Save，交换=ArrowLeftRight，收藏=Star，置顶=Pin，设置=Settings）。
-- **键盘**：`Ctrl+K` 快速搜索、`Ctrl+,` 打开设置、`Alt+Home` 返回主页、`Ctrl+Shift+C` 复制当前工具输出、`Ctrl+Shift+T` 窗口置顶、`Ctrl+B` 折叠侧边栏、`Esc` 清空搜索；
+- **键盘**：`Ctrl+K` 快速搜索、`Ctrl+,` 打开设置、`Alt+Home` 返回主页、`Ctrl+Shift+C` 复制当前工具输出、`Ctrl+Shift+T` 窗口置顶、`Ctrl+B` 折叠侧边栏；
   按钮通过 `.action(..)` 绑定命令以自动显示快捷键。
 - **可访问性**：纯图标按钮必须有 `tooltip`（CPUI 的 `.button(label).icon_only()` 同时作为无障碍标签）。
 

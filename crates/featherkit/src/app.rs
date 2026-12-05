@@ -40,7 +40,6 @@ pub struct FeatherKit {
     headless: bool,
     page: Page,
     tools: HashMap<ToolId, Box<dyn Tool>>,
-    search: String,
     quick_search: dialogs::QuickSearchState,
     sidebar_w: f32,
     detect: home::DetectState,
@@ -68,7 +67,6 @@ impl FeatherKit {
             headless: false,
             page: initial_page,
             tools: HashMap::new(),
-            search: String::new(),
             quick_search: dialogs::QuickSearchState::default(),
             sidebar_w,
             detect: home::DetectState::default(),
@@ -89,7 +87,6 @@ impl FeatherKit {
             headless: true,
             page: Page::Home,
             tools: HashMap::new(),
-            search: String::new(),
             quick_search: dialogs::QuickSearchState::default(),
             sidebar_w,
             detect: home::DetectState::default(),
@@ -136,15 +133,7 @@ impl FeatherKit {
             .filter_map(|(key, _)| ToolId::from_key(key))
             .collect();
         let found = !suggestions.is_empty();
-        self.detect = home::DetectState {
-            payload: if found {
-                text.to_owned()
-            } else {
-                String::new()
-            },
-            suggestions,
-            dismissed: false,
-        };
+        self.detect = home::DetectState::new(if found { text } else { "" }, suggestions);
         found
     }
 
@@ -422,13 +411,8 @@ impl App for FeatherKit {
 
             if self.settings.sidebar_collapsed {
                 ui.row().fill().children(|ui| {
-                    sidebar_events = sidebar::show(
-                        ui,
-                        &mut self.page,
-                        &mut self.search,
-                        &self.settings,
-                        show_brand_header,
-                    );
+                    sidebar_events =
+                        sidebar::show(ui, &mut self.page, &self.settings, show_brand_header);
                     ui.column().w(1).h_fill().bg(border_color).children(|_| {});
                     ui.column().fill().children(|ui| {
                         self.show_content(
@@ -447,13 +431,8 @@ impl App for FeatherKit {
                     .min(SIDEBAR_MIN_WIDTH)
                     .max(SIDEBAR_MAX_WIDTH)
                     .first(|ui| {
-                        sidebar_events = sidebar::show(
-                            ui,
-                            &mut self.page,
-                            &mut self.search,
-                            &self.settings,
-                            show_brand_header,
-                        );
+                        sidebar_events =
+                            sidebar::show(ui, &mut self.page, &self.settings, show_brand_header);
                     })
                     .second(|ui| {
                         self.show_content(
@@ -558,7 +537,7 @@ impl App for FeatherKit {
         if home_events.dismiss_detect {
             self.detect.dismissed = true;
         }
-        if home_events.open_search {
+        if titlebar_events.open_search || sidebar_events.open_search {
             self.quick_search.reset();
             ui.open_dialog(dialogs::QUICK_SEARCH_DIALOG);
         }
@@ -584,7 +563,10 @@ impl App for FeatherKit {
         }
 
         // Quick search modal dialog
-        if !onboarding && let Some(id) = dialogs::quick_search_dialog(ui, &mut self.quick_search) {
+        if !onboarding
+            && let Some(id) =
+                dialogs::quick_search_dialog(ui, &mut self.quick_search, &self.settings)
+        {
             self.open_tool(id, None);
         }
 

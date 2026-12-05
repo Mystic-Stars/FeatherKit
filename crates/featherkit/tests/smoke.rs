@@ -212,4 +212,27 @@ fn capture_visual_audit_screenshots_if_requested() {
             );
         },
     );
+
+    capture(
+        "07_home_narrow_dark_zh.png",
+        860.0,
+        620.0,
+        "zh-CN",
+        AppearancePref::Dark,
+        &|app| {
+            app.detect_text(r#"{"name":"FeatherKit","tools":26,"offline":true}"#);
+            app.set_page(Page::Home);
+        },
+    );
+
+    capture(
+        "08_home_idle_light_en.png",
+        1200.0,
+        780.0,
+        "en-US",
+        AppearancePref::Light,
+        &|app| {
+            app.set_page(Page::Home);
+        },
+    );
 }

@@ -1,14 +1,15 @@
 //! Left navigation sidebar supporting expanded and collapsed (icon-only rail) modes,
 //! plus a layout-stable Recent Tools dropdown menu that never shifts category items.
 
-use cpui::{Align, CursorIcon, IconName, Key, Response, Side, Style, Ui, t};
+use cpui::{Align, CursorIcon, IconName, Response, Side, Style, Ui, t};
 
 use crate::actions::Command;
 use crate::app::Page;
 use crate::i18n;
-use crate::registry::{Category, ToolId, meta, search, tools_in};
+use crate::registry::{Category, ToolId, meta, tools_in};
 use crate::settings::{SIDEBAR_COLLAPSED_WIDTH, Settings};
 use crate::shell::brand_icon;
+use crate::widgets::search_trigger;
 
 /// Events emitted by the sidebar that require root application state updates.
 #[derive(Debug, Default)]
@@ -19,6 +20,8 @@ pub struct SidebarEvents {
     pub clear_recent: bool,
     /// User folded or unfolded a category group.
     pub toggle_category: Option<Category>,
+    /// User clicked the Quick Search entry.
+    pub open_search: bool,
 }
 
 /// Draws the left navigation sidebar in either expanded or collapsed icon-only mode.
@@ -29,21 +32,19 @@ pub struct SidebarEvents {
 pub fn show(
     ui: &mut Ui<'_>,
     page: &mut Page,
-    search_query: &mut String,
     settings: &Settings,
     show_brand_header: bool,
 ) -> SidebarEvents {
     if settings.sidebar_collapsed {
         show_collapsed(ui, page, settings, show_brand_header)
     } else {
-        show_expanded(ui, page, search_query, settings, show_brand_header)
+        show_expanded(ui, page, settings, show_brand_header)
     }
 }
 
 fn show_expanded(
     ui: &mut Ui<'_>,
     page: &mut Page,
-    search_query: &mut String,
     settings: &Settings,
     show_brand_header: bool,
 ) -> SidebarEvents {
@@ -85,60 +86,13 @@ fn show_expanded(
                 });
         }
 
-        // Inline filter input
-        let search_resp = ui.row().w_fill().gap(6).items_center().children(|ui| {
-            let resp = ui
-                .text_input(search_query)
-                .icon(IconName::Search)
-                .placeholder(t!("app-search"))
-                .clearable()
-                .small()
-                .w_fill()
-                .response();
-            if show_brand_header && search_query.is_empty() {
-                ui.kbd("Ctrl+K");
-            }
-            resp
-        });
-
-        if search_resp.focused() && ui.key_pressed(Key::Escape) && !search_query.is_empty() {
-            search_query.clear();
-        }
-
-        let trimmed = search_query.trim();
-        let results: Vec<ToolId> = if trimmed.is_empty() {
-            Vec::new()
-        } else {
-            search(trimmed)
-        };
-
-        if search_resp.submitted()
-            && let Some(&first) = results.first()
-        {
-            *page = Page::Tool(first);
+        // Quick search entry (the title bar hosts it when the custom frameless bar is active)
+        if show_brand_header && search_trigger(ui, 32.0) {
+            ev.open_search = true;
         }
 
         // Scrollable navigation list
         ui.scroll().w_fill().h_fill().gap(2).children(|ui| {
-            if !trimmed.is_empty() {
-                if results.is_empty() {
-                    ui.column().w_fill().py(24).center().children(|ui| {
-                        ui.empty(t!("app-search-empty"))
-                            .icon(IconName::Search)
-                            .description(t!("app-search-empty-desc"));
-                    });
-                } else {
-                    for id in results {
-                        let m = meta(id);
-                        ui.key(("search", id), |ui| {
-                            ui.sidebar_item(page, Page::Tool(id), i18n::msg(m.name_id))
-                                .icon(m.icon);
-                        });
-                    }
-                }
-                return;
-            }
-
             // Home
             ui.sidebar_item(page, Page::Home, t!("app-home"))
                 .icon(IconName::Home);

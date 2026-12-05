@@ -6,6 +6,7 @@ use featherkit_core::convert::timestamp::{
     now_seconds,
 };
 
+use crate::i18n;
 use crate::tools::{Tool, ToolCx};
 use crate::widgets as w;
 
@@ -120,7 +121,7 @@ impl Tool for TimestampTool {
                 }
                 if ui
                     .button(t!("ts-now"))
-                    .primary()
+                    .outline()
                     .icon(IconName::Clock)
                     .clicked()
                 {
@@ -192,8 +193,16 @@ impl Tool for TimestampTool {
                 w::value_row(ui, t!("ts-out-rfc2822"), &b.rfc2822);
                 w::value_row(ui, t!("ts-out-unix-s"), &b.unix_seconds);
                 w::value_row(ui, t!("ts-out-unix-ms"), &b.unix_millis);
-                w::value_row(ui, t!("ts-out-relative"), &b.relative);
-                w::value_row(ui, t!("ts-out-weekday"), &b.weekday);
+                w::value_row(
+                    ui,
+                    t!("ts-out-relative"),
+                    &i18n::relative_time(b.relative_secs),
+                );
+                w::value_row(
+                    ui,
+                    t!("ts-out-weekday"),
+                    &i18n::weekday(b.weekday).to_string(),
+                );
                 w::value_row(ui, t!("ts-out-day-of-year"), &b.day_of_year);
                 w::value_row(ui, t!("ts-out-iso-week"), &b.iso_week);
             });

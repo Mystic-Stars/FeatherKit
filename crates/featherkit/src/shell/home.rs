@@ -1,21 +1,69 @@
-//! Home dashboard: hero header, smart detection banner, favorites, recent tools, and catalog grid.
+//! Home dashboard: clipboard detection strip, favorites, recent tools, and catalog grid.
 
-use cpui::{CursorIcon, IconName, Ui, t};
+use std::fmt::Display;
+
+use cpui::{IconName, Ui, t};
 
 use crate::i18n;
-use crate::registry::{Category, TOOLS, ToolId, meta, tools_in};
+use crate::registry::{Category, ToolId, meta, tools_in};
 use crate::settings::Settings;
 use crate::widgets::{block_title, tool_card};
+
+/// Maximum characters kept for the one-line clipboard preview.
+const PREVIEW_CHARS: usize = 160;
+
+/// Below this content width the detection strip only offers the best match.
+const DETECT_COMPACT_WIDTH: f32 = 640.0;
 
 /// Clipboard smart detection state rendered on the Home page.
 #[derive(Debug, Default, Clone)]
 pub struct DetectState {
     /// Clipboard text that produced `suggestions`.
     pub payload: String,
+    /// One-line, whitespace-collapsed excerpt of `payload` for display.
+    pub preview: String,
+    /// Character count of the trimmed payload.
+    pub chars: usize,
     /// Ordered candidate tools (at most 3 displayed).
     pub suggestions: Vec<ToolId>,
     /// Whether the user dismissed the banner for the current payload.
     pub dismissed: bool,
+}
+
+impl DetectState {
+    /// Builds the state for a detected `payload` and its candidate tools.
+    pub fn new(payload: &str, suggestions: Vec<ToolId>) -> Self {
+        let trimmed = payload.trim();
+        let mut preview = String::new();
+        let mut len = 0;
+        let mut truncated = false;
+        for word in trimmed.split_whitespace() {
+            let word_len = word.chars().count();
+            if len + word_len > PREVIEW_CHARS {
+                truncated = true;
+                break;
+            }
+            if len > 0 {
+                preview.push(' ');
+                len += 1;
+            }
+            preview.push_str(word);
+            len += word_len;
+        }
+        if preview.is_empty() && !trimmed.is_empty() {
+            preview = trimmed.chars().take(PREVIEW_CHARS).collect();
+        }
+        if truncated {
+            preview.push('…');
+        }
+        Self {
+            payload: payload.to_owned(),
+            preview,
+            chars: trimmed.chars().count(),
+            suggestions,
+            dismissed: false,
+        }
+    }
 }
 
 /// Interaction events produced by the Home page.
@@ -24,7 +72,6 @@ pub struct HomeEvents {
     pub open_tool: Option<ToolId>,
     pub open_with_payload: Option<(ToolId, String)>,
     pub check_clipboard: bool,
-    pub open_search: bool,
     pub dismiss_detect: bool,
 }
 
@@ -32,33 +79,25 @@ pub struct HomeEvents {
 pub fn show(ui: &mut Ui<'_>, settings: &Settings, detect: &DetectState) -> HomeEvents {
     let mut ev = HomeEvents::default();
 
-    ui.scroll().fill().px(24).py(24).gap(24).children(|ui| {
-        ui.row().w_fill().gap(10).items_center().children(|ui| {
-            if search_trigger(ui) {
-                ev.open_search = true;
+    ui.scroll().fill().px(24).py(24).gap(28).children(|ui| {
+        ui.column().w_fill().gap(12).children(|ui| {
+            if settings.smart_detect {
+                if !detect.dismissed && !detect.suggestions.is_empty() {
+                    detect_strip(ui, detect, &mut ev);
+                } else if clipboard_idle(ui) {
+                    ev.check_clipboard = true;
+                }
             }
-            if settings.smart_detect
-                && ui
-                    .button(t!("app-detect-clipboard"))
-                    .outline()
-                    .large()
-                    .icon(IconName::Sparkle)
-                    .clicked()
-            {
-                ev.check_clipboard = true;
+
+            if settings.show_recent && !settings.recent.is_empty() {
+                recent_row(ui, &settings.recent, &mut ev);
             }
         });
 
-        // Smart detection banner
-        if settings.smart_detect && !detect.dismissed && !detect.suggestions.is_empty() {
-            detect_banner(ui, detect, &mut ev);
-        }
-
         // Favorites
         if !settings.favorites.is_empty() {
-            ui.column().w_fill().gap(10).children(|ui| {
-                block_title(ui, t!("app-favorites"));
-                ui.grid(220).gap(12).items_stretch().children(|ui| {
+            section(ui, t!("app-favorites"), None, |ui| {
+                ui.grid(240).gap(12).items_stretch().children(|ui| {
                     for &id in &settings.favorites {
                         ui.key(("home-fav", id), |ui| {
                             if tool_card(ui, meta(id), false) {
@@ -70,37 +109,11 @@ pub fn show(ui: &mut Ui<'_>, settings: &Settings, detect: &DetectState) -> HomeE
             });
         }
 
-        // Recent
-        if settings.show_recent && !settings.recent.is_empty() {
-            ui.column().w_fill().gap(10).children(|ui| {
-                block_title(ui, t!("app-recent"));
-                ui.flow().gap(8).children(|ui| {
-                    for &id in &settings.recent {
-                        let m = meta(id);
-                        ui.key(("home-recent", id), |ui| {
-                            if ui
-                                .button(i18n::msg(m.name_id))
-                                .outline()
-                                .small()
-                                .icon(m.icon)
-                                .clicked()
-                            {
-                                ev.open_tool = Some(id);
-                            }
-                        });
-                    }
-                });
-            });
-        }
-
         // All tools grouped by category
         for &cat in Category::ALL {
-            ui.column().w_fill().gap(10).children(|ui| {
-                ui.row().gap(8).items_center().children(|ui| {
-                    block_title(ui, i18n::msg(cat.label_id()));
-                    ui.text(tools_in(cat).count()).text_sm().muted();
-                });
-                ui.grid(220).gap(12).items_stretch().children(|ui| {
+            let count = tools_in(cat).count();
+            section(ui, i18n::msg(cat.label_id()), Some(count), |ui| {
+                ui.grid(240).gap(12).items_stretch().children(|ui| {
                     for item in tools_in(cat) {
                         ui.key(("home-cat", item.id), |ui| {
                             if tool_card(ui, item, settings.is_favorite(item.id)) {
@@ -116,89 +129,175 @@ pub fn show(ui: &mut Ui<'_>, settings: &Settings, detect: &DetectState) -> HomeE
     ev
 }
 
-/// Large input-styled button that opens the quick search palette; returns `true` when clicked.
-fn search_trigger(ui: &mut Ui<'_>) -> bool {
+/// Renders a home block: caption (with optional item count) above `body`.
+fn section(
+    ui: &mut Ui<'_>,
+    title: impl Display,
+    count: Option<usize>,
+    body: impl FnOnce(&mut Ui<'_>),
+) {
     let t = ui.theme();
-    let (_, resp) = ui
-        .row()
+    let count_fg = t.muted_foreground.mix(t.background, 0.35);
+    ui.column().w_fill().gap(10).children(|ui| {
+        ui.row().w_fill().gap(6).items_center().children(|ui| {
+            block_title(ui, title);
+            if let Some(n) = count {
+                ui.text(n).text_sm().text_color(count_fg);
+            }
+        });
+        body(ui);
+    });
+}
+
+/// Compact "jump back in" row: caption followed by recently used tools.
+fn recent_row(ui: &mut Ui<'_>, recent: &[ToolId], ev: &mut HomeEvents) {
+    let muted = ui.theme().muted_foreground;
+    ui.flow().w_fill().gap(6).items_center().children(|ui| {
+        ui.row().gap(6).pr(4).items_center().children(|ui| {
+            ui.icon(IconName::History).size(14).text_color(muted);
+            ui.text(t!("app-recent")).text_sm().muted();
+        });
+        for &id in recent {
+            let m = meta(id);
+            ui.key(("home-recent", id), |ui| {
+                if ui
+                    .button(i18n::msg(m.name_id))
+                    .ghost()
+                    .small()
+                    .icon(m.icon)
+                    .clicked()
+                {
+                    ev.open_tool = Some(id);
+                }
+            });
+        }
+    });
+}
+
+/// Idle clipboard strip (same footprint as [`detect_strip`]); returns `true` when "Check" is clicked.
+fn clipboard_idle(ui: &mut Ui<'_>) -> bool {
+    let mut clicked = false;
+    clipboard_frame(ui, |ui| {
+        ui.column().w_fill().gap(2).children(|ui| {
+            ui.text(t!("app-clipboard")).text_sm().muted().truncate();
+            ui.text(t!("app-detect-idle")).text_sm().truncate();
+        });
+        clicked = ui
+            .button(t!("app-detect-clipboard"))
+            .outline()
+            .small()
+            .icon(IconName::ClipboardCheck)
+            .clicked();
+    });
+    clicked
+}
+
+/// Shared surface for both clipboard strip states: icon tile on the left, `body` after it.
+fn clipboard_frame(ui: &mut Ui<'_>, body: impl FnOnce(&mut Ui<'_>)) {
+    let t = ui.theme();
+    ui.row()
         .w_fill()
-        .h(40)
-        .px(14)
-        .gap(10)
+        .min_h(56)
+        .pl(12)
+        .pr(8)
+        .py(10)
+        .gap(12)
         .items_center()
         .bg_surface()
         .bordered()
         .rounded_lg()
-        .hover(|s| s.border(1, t.border_strong))
-        .active(|s| s.bg(t.muted))
-        .children_with_response(|ui| {
-            ui.icon(IconName::Search)
-                .size(16)
-                .text_color(t.muted_foreground);
-            ui.text(t!("app-home-search", count = TOOLS.len()))
-                .muted()
-                .w_fill()
-                .truncate();
-            ui.kbd("Ctrl K");
-        });
-    if resp.hovered() {
-        ui.set_cursor(CursorIcon::Pointer);
-    }
-    resp.clicked()
-}
-
-fn detect_banner(ui: &mut Ui<'_>, detect: &DetectState, ev: &mut HomeEvents) {
-    let t = ui.theme();
-    let banner_bg = t.accent.mix(t.surface, 0.92);
-    let banner_border = t.accent.mix(t.border, 0.6);
-    let icon_bg = t.accent.mix(t.surface, 0.82);
-    let first_name = i18n::msg(meta(detect.suggestions[0]).name_id).to_string();
-
-    ui.row()
-        .w_fill()
-        .px(16)
-        .py(12)
-        .gap(14)
-        .items_center()
-        .bg(banner_bg)
-        .border(1, banner_border)
-        .rounded_lg()
         .children(|ui| {
             ui.row()
-                .size(32, 32)
+                .size(34, 34)
                 .center()
-                .bg(icon_bg)
+                .bg(t.muted)
                 .rounded_md()
                 .children(|ui| {
-                    ui.icon(IconName::Sparkle).size(16).text_color(t.accent);
+                    ui.icon(IconName::Clipboard)
+                        .size(16)
+                        .text_color(t.muted_foreground);
                 });
-            ui.text(t!("app-detect-banner", tool = first_name))
-                .font_medium()
-                .w_fill();
-            ui.flow().gap(8).items_center().children(|ui| {
-                for (idx, &id) in detect.suggestions.iter().take(3).enumerate() {
-                    let m = meta(id);
-                    let btn = ui
-                        .button(i18n::msg(m.name_id))
-                        .icon(m.icon)
+            body(ui);
+        });
+}
+
+/// Neutral strip showing what was found on the clipboard and the tools that can open it.
+fn detect_strip(ui: &mut Ui<'_>, detect: &DetectState, ev: &mut HomeEvents) {
+    let shown = if ui.available_width() < DETECT_COMPACT_WIDTH {
+        1
+    } else {
+        3
+    };
+
+    clipboard_frame(ui, |ui| {
+        ui.column().w_fill().gap(2).children(|ui| {
+            ui.text(t!("app-detect-source", count = detect.chars))
+                .text_sm()
+                .muted()
+                .truncate();
+            ui.text(&detect.preview)
+                .mono()
+                .text_sm()
+                .w_fill()
+                .truncate();
+        });
+        ui.row().gap(4).items_center().children(|ui| {
+            for (idx, &id) in detect.suggestions.iter().take(shown).enumerate() {
+                let m = meta(id);
+                let name = i18n::msg(m.name_id).to_string();
+                let clicked = if idx == 0 {
+                    ui.button(t!("app-detect-open", tool = name))
+                        .primary()
                         .small()
-                        .when(idx == 0, |b| b.primary())
-                        .when(idx != 0, |b| b.outline());
-                    if btn.clicked() {
-                        ev.open_with_payload = Some((id, detect.payload.clone()));
-                    }
+                        .icon(m.icon)
+                        .clicked()
+                } else {
+                    ui.button(name).ghost().small().icon(m.icon).clicked()
+                };
+                if clicked {
+                    ev.open_with_payload = Some((id, detect.payload.clone()));
                 }
-            });
-            if ui
-                .button(t!("app-detect-dismiss"))
-                .ghost()
-                .small()
-                .icon(IconName::Close)
-                .icon_only()
-                .tooltip(t!("app-detect-dismiss"))
-                .clicked()
-            {
-                ev.dismiss_detect = true;
             }
         });
+        if ui
+            .button(t!("app-detect-dismiss"))
+            .ghost()
+            .small()
+            .icon(IconName::Close)
+            .icon_only()
+            .tooltip(t!("app-detect-dismiss"))
+            .clicked()
+        {
+            ev.dismiss_detect = true;
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_collapses_whitespace_and_counts_chars() {
+        let s = DetectState::new(
+            "  {\n  \"a\": 1,\n  \"b\": 2\n}\n",
+            vec![ToolId::JsonFormatter],
+        );
+        assert_eq!(s.preview, "{ \"a\": 1, \"b\": 2 }");
+        assert_eq!(s.chars, "{\n  \"a\": 1,\n  \"b\": 2\n}".chars().count());
+        assert!(!s.dismissed);
+    }
+
+    #[test]
+    fn preview_truncates_long_payloads() {
+        let long = "word ".repeat(200);
+        let s = DetectState::new(&long, Vec::new());
+        assert!(s.preview.ends_with('…'));
+        assert!(s.preview.chars().count() <= PREVIEW_CHARS + 1);
+
+        let blob = "x".repeat(500);
+        let s = DetectState::new(&blob, Vec::new());
+        assert_eq!(s.preview.chars().count(), PREVIEW_CHARS + 1);
+        assert_eq!(s.chars, 500);
+    }
 }

@@ -72,8 +72,10 @@ pub struct TimestampBreakdown {
     pub rfc2822: String,
     pub unix_seconds: String,
     pub unix_millis: String,
-    pub relative: String,
-    pub weekday: String,
+    /// Seconds from "now" to this instant (positive = future); localize with [`relative_parts`].
+    pub relative_secs: i64,
+    /// ISO weekday in the selected time zone: 1 = Monday … 7 = Sunday.
+    pub weekday: u8,
     pub day_of_year: String,
     pub iso_week: String,
 }
@@ -232,8 +234,8 @@ pub fn format_timestamp(
         rfc2822: rfc2822_str,
         unix_seconds: ts.as_second().to_string(),
         unix_millis: ts.as_millisecond().to_string(),
-        relative: format_relative(ts.as_second() - now.as_second()),
-        weekday: format!("{:?}", target_zdt.weekday()),
+        relative_secs: ts.as_second() - now.as_second(),
+        weekday: target_zdt.weekday().to_monday_one_offset() as u8,
         day_of_year: format!(
             "{} / {}",
             target_zdt.day_of_year(),
@@ -243,38 +245,43 @@ pub fn format_timestamp(
     })
 }
 
-/// Formats a signed second delta into a concise human-readable relative string.
-pub fn format_relative(delta_seconds: i64) -> String {
-    if delta_seconds == 0 {
-        return "just now".to_owned();
-    }
-    let future = delta_seconds > 0;
-    let mut rem = delta_seconds.unsigned_abs();
-    let units = [
-        (31_536_000u64, "y"),
-        (2_592_000, "mo"),
-        (86_400, "d"),
-        (3_600, "h"),
-        (60, "m"),
-        (1, "s"),
+/// Calendar-ish unit used by [`relative_parts`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimeUnit {
+    Year,
+    Month,
+    Day,
+    Hour,
+    Minute,
+    Second,
+}
+
+/// Splits `|delta_seconds|` into at most two leading non-zero units (largest first), e.g.
+/// `90` → `[(1, Minute), (30, Second)]`. Returns an empty list for `0` ("just now").
+///
+/// The sign of `delta_seconds` (future vs. past) is left to the caller, which localizes the
+/// result.
+pub fn relative_parts(delta_seconds: i64) -> Vec<(u64, TimeUnit)> {
+    const UNITS: [(u64, TimeUnit); 6] = [
+        (31_536_000, TimeUnit::Year),
+        (2_592_000, TimeUnit::Month),
+        (86_400, TimeUnit::Day),
+        (3_600, TimeUnit::Hour),
+        (60, TimeUnit::Minute),
+        (1, TimeUnit::Second),
     ];
-    let mut parts = Vec::new();
-    for (unit_secs, suffix) in units {
+    let mut rem = delta_seconds.unsigned_abs();
+    let mut parts = Vec::with_capacity(2);
+    for (unit_secs, unit) in UNITS {
         if rem >= unit_secs {
-            let count = rem / unit_secs;
+            parts.push((rem / unit_secs, unit));
             rem %= unit_secs;
-            parts.push(format!("{count}{suffix}"));
             if parts.len() == 2 {
                 break;
             }
         }
     }
-    let joined = parts.join(" ");
-    if future {
-        format!("in {joined}")
-    } else {
-        format!("{joined} ago")
-    }
+    parts
 }
 
 #[cfg(test)]
@@ -290,7 +297,8 @@ mod tests {
 
         let b = format_timestamp(ts_s, ts_s, "UTC").unwrap();
         assert_eq!(b.utc_iso, "2023-11-14T22:13:20Z");
-        assert_eq!(b.relative, "just now");
+        assert_eq!(b.relative_secs, 0);
+        assert_eq!(b.weekday, 2);
     }
 
     #[test]
@@ -304,8 +312,20 @@ mod tests {
     }
 
     #[test]
-    fn relative_time_formatting() {
-        assert_eq!(format_relative(-90), "1m 30s ago");
-        assert_eq!(format_relative(3660), "in 1h 1m");
+    fn relative_parts_keep_two_largest_units() {
+        assert!(relative_parts(0).is_empty());
+        assert_eq!(
+            relative_parts(-90),
+            vec![(1, TimeUnit::Minute), (30, TimeUnit::Second)]
+        );
+        assert_eq!(
+            relative_parts(3660),
+            vec![(1, TimeUnit::Hour), (1, TimeUnit::Minute)]
+        );
+        assert_eq!(
+            relative_parts(86_400 + 5),
+            vec![(1, TimeUnit::Day), (5, TimeUnit::Second)]
+        );
+        assert_eq!(relative_parts(i64::MIN).len(), 2);
     }
 }
