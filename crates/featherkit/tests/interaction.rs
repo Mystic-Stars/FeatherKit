@@ -527,3 +527,83 @@ fn sidebar_scroll_handles_wheel_thumb_drag_and_modal_isolation() {
         "sidebar scrollbar should settle completely hidden after fading out"
     );
 }
+
+#[test]
+fn tool_textarea_does_not_grow_or_flicker_while_scrolling() {
+    let mut h = Harness::new();
+    h.app
+        .open_tool_with_text(ToolId::TextUtils, "line 1\nline 2\nline 3\nline 4\nline 5");
+    h.frames(6);
+
+    let settled_rows = featherkit::widgets::fit::fitted_rows_for_test("text-utils", 1)
+        .expect("text-utils rows fitted");
+    let before_scroll = h.target.snapshot().pixels.clone();
+
+    // Scroll down over the tool body in several wheel steps: the page scrolls smoothly to show
+    // the statistics section below, while textarea rows must stay rock-solid on every frame.
+    h.ctx.input.pointer = Some((700.0, 400.0));
+    for delta in [80.0, 120.0, 160.0, 160.0] {
+        h.ctx.input.scroll = delta;
+        for _ in 0..3 {
+            h.frames(1);
+            assert_eq!(
+                featherkit::widgets::fit::fitted_rows_for_test("text-utils", 1),
+                Some(settled_rows),
+                "textarea rows must not grow or oscillate when scrolling down (delta={delta})"
+            );
+        }
+    }
+    let after_scroll_down = h.target.snapshot().pixels.clone();
+    assert_ne!(
+        before_scroll, after_scroll_down,
+        "tool page should scroll down on wheel input"
+    );
+
+    // Once scrolling settles, consecutive frames must be pixel-identical (no 1-row flicker).
+    h.frames(4);
+    let settled_down = h.target.snapshot().pixels.clone();
+    for frame in 0..4 {
+        h.frames(1);
+        assert_eq!(
+            featherkit::widgets::fit::fitted_rows_for_test("text-utils", 1),
+            Some(settled_rows),
+            "rows drifted at rest frame {frame}"
+        );
+        assert_eq!(
+            settled_down,
+            h.target.snapshot().pixels,
+            "rendered pixels flickered at rest frame {frame}"
+        );
+    }
+
+    // Scroll back up to the top and confirm rows never change either.
+    for delta in [-180.0, -240.0, -240.0] {
+        h.ctx.input.scroll = delta;
+        for _ in 0..3 {
+            h.frames(1);
+            assert_eq!(
+                featherkit::widgets::fit::fitted_rows_for_test("text-utils", 1),
+                Some(settled_rows),
+                "textarea rows must not change when scrolling back up (delta={delta})"
+            );
+        }
+    }
+
+    // Also verify narrow stacked layout (`panels = 2`) keeps row count invariant while scrolling.
+    h.target = Offscreen::new(880.0, 620.0, 1.0).expect("narrow offscreen");
+    h.frames(6);
+    let narrow_rows = featherkit::widgets::fit::fitted_rows_for_test("text-utils", 2)
+        .expect("narrow text-utils rows fitted");
+    h.ctx.input.pointer = Some((500.0, 360.0));
+    for delta in [120.0, 160.0, -280.0] {
+        h.ctx.input.scroll = delta;
+        for _ in 0..3 {
+            h.frames(1);
+            assert_eq!(
+                featherkit::widgets::fit::fitted_rows_for_test("text-utils", 2),
+                Some(narrow_rows),
+                "narrow stacked textarea rows must not change while scrolling (delta={delta})"
+            );
+        }
+    }
+}

@@ -22,10 +22,11 @@ use crate::tools::{self, Tool, ToolCx};
 use crate::updater::{self, ApplyOutcome, UpdateEvent, UpdateManager};
 use crate::widgets;
 
-/// Padding of the scrollable tool body.
+/// Padding and section gap of the scrollable tool body.
 const BODY_PAD_X: f32 = 24.0;
 const BODY_PAD_TOP: f32 = 8.0;
 const BODY_PAD_BOTTOM: f32 = 20.0;
+const BODY_GAP: f32 = 18.0;
 
 /// Minimum dwell time before a casually browsed sidebar tool is recorded into Recent Tools.
 const RECENT_DWELL: Duration = Duration::from_secs(3);
@@ -60,6 +61,7 @@ pub struct FeatherKit {
     pending_recent: Option<(ToolId, Instant)>,
     closed_tabs: Vec<ToolId>,
     pending_middle_click: bool,
+    tool_body_h: f32,
     updater: UpdateManager,
     first_frame: bool,
 }
@@ -106,6 +108,7 @@ impl FeatherKit {
             pending_recent: None,
             closed_tabs: Vec::new(),
             pending_middle_click: false,
+            tool_body_h: 0.0,
             updater: UpdateManager::default(),
             first_frame: true,
         }
@@ -629,15 +632,34 @@ impl FeatherKit {
             Page::Tool(id) => {
                 let info = meta(id);
                 let is_fav = self.settings.is_favorite(id);
-                let (content, body_resp) = ui.column().fill().children_with_response(|ui| {
+                let body_h = self.tool_body_h;
+                let (_, body_resp) = ui.column().fill().children_with_response(|ui| {
                     ui.scroll()
                         .fill()
                         .px(BODY_PAD_X)
                         .pt(BODY_PAD_TOP)
                         .pb(BODY_PAD_BOTTOM)
-                        .gap(18)
+                        .gap(BODY_GAP)
                         .children(|ui| {
-                            *header_events = header::tool_header(ui, info, is_fav);
+                            let (ev, header_rect) = header::tool_header(ui, info, is_fav);
+                            *header_events = ev;
+                            // Compute viewport geometry BEFORE `tool.ui()` so `content_top` comes
+                            // from the same previous layout pass as every child's `rect()`. Both
+                            // `header_rect.y` and child `rect.y` shift by `-scroll_y`, canceling
+                            // scroll out exactly, while `visible_h` comes from the fixed outer
+                            // viewport height (`body_h`) so scrolling never resizes text areas.
+                            if body_h > 0.0 && header_rect.h > 0.0 {
+                                let content_top = header_rect.y + header_rect.h + BODY_GAP;
+                                let visible_h = (body_h
+                                    - BODY_PAD_TOP
+                                    - BODY_PAD_BOTTOM
+                                    - header_rect.h
+                                    - BODY_GAP)
+                                    .max(0.0);
+                                widgets::set_viewport(content_top, visible_h);
+                            } else {
+                                widgets::set_viewport(0.0, 0.0);
+                            }
                             let settings_ref = &self.settings;
                             let nav_slot = &mut self.pending_nav;
                             let tool = self.tools.entry(id).or_insert_with(|| tools::create(id));
@@ -645,18 +667,18 @@ impl FeatherKit {
                                 settings: settings_ref,
                                 navigate: nav_slot,
                             };
-                            let (_, content) =
-                                ui.column().w_fill().gap(20).children_with_response(|ui| {
-                                    ui.key(("tool", id), |ui| {
-                                        tool.ui(ui, &mut cx);
-                                    });
+                            ui.column().w_fill().gap(20).children(|ui| {
+                                ui.key(("tool", id), |ui| {
+                                    tool.ui(ui, &mut cx);
                                 });
-                            content
-                        })
+                            });
+                        });
                 });
-                let body = body_resp.rect();
-                let top = content.rect().y;
-                widgets::set_viewport(top, body.y + body.h - BODY_PAD_BOTTOM - top);
+                let new_body_h = body_resp.rect().h;
+                if new_body_h > 0.0 && (new_body_h - self.tool_body_h).abs() > 0.5 {
+                    self.tool_body_h = new_body_h;
+                    ui.request_repaint();
+                }
                 if body_resp.pressed() || body_resp.clicked() {
                     *tool_interacted = true;
                 }
