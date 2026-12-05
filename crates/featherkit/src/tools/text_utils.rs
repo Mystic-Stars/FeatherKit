@@ -33,13 +33,13 @@ impl TextUtilsTool {
 }
 
 fn stat_card(ui: &mut Ui<'_>, label: impl std::fmt::Display, value: impl std::fmt::Display) {
+    let panel_bg = crate::theme::group_bg(&ui.theme());
     ui.column()
         .w_fill()
         .p(12)
         .gap(4)
-        .bg_surface()
-        .bordered()
-        .rounded_lg()
+        .bg(panel_bg)
+        .rounded(crate::theme::RADIUS_PANEL)
         .children(|ui| {
             ui.text(label).text_sm().muted();
             ui.heading(value);
@@ -66,14 +66,14 @@ impl Tool for TextUtilsTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
         let mut clicked_transform: Option<TextTransform> = None;
 
+        let panel_bg = crate::theme::group_bg(&ui.theme());
         ui.column()
             .w_fill()
             .px(16)
             .py(14)
             .gap(12)
-            .bg_surface()
-            .bordered()
-            .rounded_lg()
+            .bg(panel_bg)
+            .rounded(crate::theme::RADIUS_PANEL)
             .children(|ui| {
                 // Case conversion buttons
                 transform_row(ui, t!("textu-case-group"), |ui| {

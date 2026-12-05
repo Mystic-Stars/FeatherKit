@@ -384,13 +384,13 @@ fn swap_button(ui: &mut Ui<'_>, output: &str, icon_only: bool, ev: &mut IoEvents
 
 /// Renders selectable monospaced text inside a bordered scrollable surface card.
 pub fn mono_view(ui: &mut Ui<'_>, text: &str, height: f32) {
+    let panel_bg = crate::theme::group_bg(&ui.theme());
     ui.scroll()
         .w_fill()
         .h(height)
         .p(12)
-        .bg_surface()
-        .bordered()
-        .rounded_lg()
+        .bg(panel_bg)
+        .rounded(crate::theme::RADIUS_PANEL)
         .children(|ui| {
             ui.text(text).mono().text_sm().selectable();
         });

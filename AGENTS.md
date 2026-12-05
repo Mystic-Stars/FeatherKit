@@ -95,13 +95,14 @@ FeatherKit/
 │     ├─ build.rs             # Windows 下嵌入 exe 图标（winresource）
 │     ├─ src/
 │     │  ├─ main.rs, lib.rs, app.rs, actions.rs, i18n.rs, settings.rs, theme.rs, registry.rs
-│     │  ├─ shell/            # titlebar, window_chrome, sidebar, header, home, welcome, settings_page, dialogs
-│     │  ├─ widgets/          # accent_picker, page, option_row, io_panel, fit, copy, send_to, job, tool_card, search_trigger
+│     │  ├─ shell/            # titlebar, window_chrome, sidebar, tabs, status_bar, header, home, welcome, settings_page, dialogs
+│     │  ├─ widgets/          # page, option_row, io_panel, fit, copy, send_to, job, modal, search_trigger
 │     │  └─ tools/            # mod.rs（Tool trait + create()）及各工具模块
 │     └─ tests/
-│        ├─ smoke.rs          # Offscreen 冒烟测试（+ 可选 FEATHERKIT_SCREENSHOTS=1 截图）
+│        ├─ smoke.rs          # Offscreen 冒烟测试（+ FEATHERKIT_SCREENSHOTS=1 截图，=all 再截全部工具）
+│        ├─ interaction.rs    # Offscreen 交互测试（模态面板、标签页、侧栏拖动；固定时钟）
 │        └─ i18n.rs           # translations().check() 为空
-└─ ref/                       # 只读参考：DevToys、CPUI v0.1.3 源码
+└─ ref/                       # 只读参考：DevToys、CPUI v0.1.3 源码、Winc（界面与配色的参照）
 ```
 
 ---
@@ -109,6 +110,8 @@ FeatherKit/
 ## 4. 架构约束
 
 - **单一 App 状态与懒加载**：根状态在 `crates/featherkit/src/app.rs`（`FeatherKit`），工具通过 `tools::create(id)` 懒加载并缓存，切换页面保留状态。
+- **标签页**：打开过的工具以标签页列在内容卡片顶部（`Settings::open_tabs`，持久化，最多 `MAX_OPEN_TABS` 个）；关闭标签页同时丢弃该工具的状态缓存。
+  `Page` 只有 `Home` 与 `Tool(id)`；设置与快速搜索是模态浮层（`settings_open` / `QuickSearchState::open`），不是页面。
 - **工具接口**：所有工具实现 `crates/featherkit/src/tools/mod.rs` 中的 `Tool` trait（`ui`、`receive`、`files_dropped`、`output_text`）。
 - **即时模式计算纪律**：`ui()` 每帧可能运行两次。**只在输入或选项 `changed()` 时**置 `dirty = true`，
   在本帧末尾 `if self.dirty { self.recompute(); self.dirty = false; }`；禁止每帧重算。
@@ -194,33 +197,59 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 12. 文本输入无法使用等宽字体；需要等宽展示（如十六进制、对齐表格）时用只读 `ui.text(..).mono().selectable()` 放在 `scroll()` 卡片里。
 13. 文件对话框非阻塞：本帧 `show_file_dialog`，之后某帧 `file_dialog_result` 才返回结果，取消则永远无结果。
 14. `select/tabs/combobox` 的值类型要求 `PartialEq + Clone`；工具内选项枚举一律 `#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]`。
+15. `ui.dialog` 固定 512 宽且居中；需要其他尺寸/位置的模态面板用 `widgets::modal`（`ui.overlay(Place::Fill)` + 遮罩 + 卡片，Esc/点外部关闭）。
+16. `.overflow_hidden()` 按矩形裁剪，不跟随圆角：圆角卡片里铺满边缘的子块要自己带同样的圆角（见设置面板的两栏）。
+17. 过渡（`ui.animate`、弹层淡入）按真实时间推进，每帧最多 1/15 s；离屏测试固定 `ctx.input.time` 或按间隔多画几帧。
 
 ---
 
-## 8. UI 设计规范（简约 · 现代 · 易用）
+## 8. UI 设计规范（参照 Winc：安静、紧凑、层次靠底色而非描边）
 
-- **布局**：默认无边框自定义标题栏（支持在设置中切换回系统边框）+ 左侧可调宽/可折叠侧边栏（展开 208–320，默认 248；折叠 56；分类可折叠并持久化，收藏过的工具只在“收藏”里高亮）+ 右侧内容区（页头 + 可滚动正文，左右内边距 24、区块间距 20、控件间距 8/12）。**搜索只有一个可见入口**：无边框模式下是标题栏居中的 `widgets::search_trigger`，系统边框模式下移到侧边栏顶部（折叠时为图标按钮），均打开 `Ctrl+K` 快速搜索；首页与侧边栏不再另放搜索框。主页首屏 = 剪贴板条（未检测 / 已识别两态同一外框）+ 最近使用（单行）+ 收藏 + 分类网格，不重复品牌大标题。
-- **主题**：只用主题 token（`background / surface / muted / border / accent / danger / success / warning …`），
-  需要中间色用 `Color::mix`，**禁止硬编码颜色**（唯一例外：`theme.rs` 中的强调色预设与颜色工具预设）。默认 `BaseColor::Zinc`、
-  强调色 `Blue`（`#2563EB`）、圆角 `with_radius(8.0)`、字号 14；支持紧凑模式 `compact()`。
-- **层次**：页头标题 `ui.heading`（工具/设置页头 = 40px 强调色图标块 + 标题 + 一行描述 + 右侧 `toggle` 操作）；
-  区块标题统一 `widgets::block_title`（`text_sm + font_semibold + muted`，输入/输出面板标题同款）；说明文字 `.text_sm().muted()`；
-  卡片 = `bg_surface().bordered().rounded_lg()`，**不用重阴影**（仅在可点击卡片悬浮态使用轻阴影）；**不嵌套边框**（卡片里不再放带框的只读输入框）。
-- **强调色纪律**：每屏最多一个实心 `primary` 主操作（生成、开始使用、检测横幅首选项）；“已收藏/已置顶/当前项”等状态用
-  `ui.toggle(..)` 的按下态或默认 Secondary 按钮表达，不用实心强调色。
+> 界面与配色参照同样基于 CPUI 的 Winc 编辑器（`ref/Winc`，只读；`winc-app/src/theme.rs`、`view/settings.rs`、
+> `view/workspace/start.rs`）。只借鉴设计（颜色值、尺寸、布局与交互），不复制代码。Winc 是编辑器，FeatherKit 是工具箱：
+> 保留了自己的标题栏（品牌 + 居中搜索 + 窗口按钮）和工具页标题，其余按 Winc 的做法。
+
+- **岛式布局**：窗口底色（`theme.background`，比卡片深一档）上浮两张圆角卡片——侧栏卡片与内容卡片（`bg_surface()`，圆角
+  `RADIUS_CARD = 10`，四周与卡片间距 `ISLAND_GAP = 6`，**不加描边**）。卡片之上是 40 高的标题栏（直接画在底色上，无边框模式），
+  之下是 28 高的状态栏（`shell::status_bar`）。系统边框模式没有标题栏，品牌与搜索入口移到侧栏卡片顶部。
+- **侧栏**：默认宽 260（220–360），卡片间的 6px 空隙即拖动条（双击复位；窄窗口时让位给内容）；`Ctrl+B` 整条隐藏（带宽度动画），
+  不再有图标栏。分类标题为小号淡色文字 + 右侧箭头，可折叠并持久化；当前项用中性灰（`muted`），**不用强调色**。
+- **内容卡片**：顶部 40 高标签栏（`shell::tabs`）——主页为图标切换按钮（按下态 = 中性灰），工具标签为胶囊：当前标签 =
+  `theme::tab_fill` 底 + `tab_edge` 描边，其余透明、悬停淡底、相邻两枚未选中标签之间一条短竖线；右端 `⌄` 列出全部标签与关闭其他/全部。
+  工具页正文（左右 24）顶部是紧凑标题（`ui.heading` + 一行描述 + 收藏切换），不再用 40px 强调色图标块与分隔线。
+- **开始页**（主页）：居中一列（最宽 480）：产品名（字号 +13，常规字重）+ 版本；剪贴板识别结果（有结果时才出现）；
+  「开始」行（图标 + 文字 + 右侧 `kbd` 快捷键，行高 32、悬停整行淡底）；「最近使用」（右侧「清空」）、「收藏」；都为空时显示「推荐」。
+  不再有分类卡片网格（完整目录在侧栏与 `Ctrl+K`）。首次设置同样是居中一列的设置组（语言 / 外观 / 浅色主题 / 深色主题 / 窗口样式）。
+- **设置**：`Ctrl+,` 或状态栏齿轮打开的模态卡片（800×580，圆角 12，较深遮罩；`widgets::modal`）。左栏 200 宽、分组底色：搜索框 +
+  页面列表；右栏「设置 › 页面」+ 关闭按钮，下面是分组：组标题小号淡色（只重复页面名时省略），组 = `group_bg` 圆角 12 无描边，
+  行间内缩细线，**行内不放图标**，名称/说明在左、控件在右。搜索时列出所有页面中匹配的设置项。
+- **快速搜索**：模态卡片 560 宽，贴在窗口顶部 56 处（Winc 的快速打开）；结果行 36 高：图标 + 名称 + 淡色描述 + 右侧来源。
+- **主题**：内置 Winc 的四套配色——浅色「晴昼」（默认）/「宣纸」，深色「夜航」（默认）/「远山」；设置里分别选浅色主题与深色主题，
+  外观模式（跟随系统/浅色/深色）决定用哪一套。每套只定义基本色，其余按统一比例混出（`theme.rs::build`）。
+  字号默认 13（12–18），控件高 28/24/34、行高 28、圆角 4/6/10；`compact()` 仍可用。
+  只用主题 token 与 `theme.rs` 的派生函数（`group_bg / hover_bg / text_dim / tab_fill / tab_edge / accent_line / ink`），
+  **禁止硬编码颜色**（唯一例外：`theme.rs` 的配色表与颜色工具的用户数据色）。
+- **层次**：没有描边的卡片与分组靠底色区分（卡片 `surface`，分组/面板 `theme::group_bg`，选中 `muted`，悬停 `theme::hover_bg`）；
+  区块标题 `widgets::block_title`（`text_sm + font_medium + muted`），分组标题 `widgets::group_caption`（`text_sm` + `text_dim`）；
+  说明文字 `.text_sm().muted()`，更次要的提示用 `theme::text_dim`。工具内的预览/结果面板 = `bg(group_bg).rounded(RADIUS_PANEL)`；
+  文本框与表格保留自身的细边。**不用重阴影**：只有浮层（设置、快速搜索）带投影与极淡的边。
+- **强调色纪律**：强调色只用于每屏最多一个实心主操作、开关/勾选的开启态与当前标签的淡色底；“已收藏/已置顶/当前项”等状态用
+  `ui.toggle(..)` 的按下态（中性灰）表达。深色主题里细线、图标与链接用 `theme::accent_line`（更亮），整块铺色用 `accent`。
+- **状态栏**：左侧面包屑 `FeatherKit › 分类 › 工具`；右侧当前输出的 `大小 · 行数`、更新提示、窗口置顶、外观切换（跟随系统→浅色→深色）、设置。
 - **配置项**：只有 1–3 个简单选项（模式/缩进/开关）的工具用 `widgets::toolbar`：左侧 `tabs` 分段、`inline_field`（图标+小号标签+控件）、
   布尔值用 `ui.toggle(..).icon(..).outline()`，描述放 `tooltip`；右侧放状态与 `send_to_menu`（“发送到…”）。模式切换分两种：**分段控件**（默认 `tabs`）只改变同一布局的处理方式（编码/解码、方向、粒度），
   标签保持一两个词，方向等细节放 `tooltip`；**下划线标签**（`tabs().line()`）切换到不同的布局或子页面（JWT 解码/生成、哈希文本/文件、结果视图）。选项更多时用
-  `widgets::group` / `group_section`：一张卡片内多行 `option_row`（左图标 + 标题/描述 + 右侧控件），行间自动细分隔线；工具配置组不加“配置”标题。
+  `widgets::group` / `group_section`：一块分组底色内多行 `option_row`（左侧小号淡色图标 + 名称/说明 + 右侧控件），行间自动内缩细线；工具配置组不加“配置”标题。
 - **结果值**（`value_row`）：放进 `group_section`，标签 `text_sm muted` 定宽 + 等宽可选中文本 + 复制图标；空值显示“—”。
 - **输入/输出**（`io_split`）：可用宽度 ≥ 840（`WIDE_BREAKPOINT`）时左右并排，否则上下堆叠，文本框自动填满可视高度。面板标题行固定 28 高：标题 + 状态（`IoSpec::stats/validity` → 有效徽标 + `大小 · 行数`）+ 操作；输入面板【粘贴】【打开文件】【清空】，输出面板【复制】【保存】，按钮用 `.ghost().small().icon(..)` 并配 `tooltip`。
 - **反馈**：错误用 `ui.alert(..).danger()` 紧贴输出区；复制成功用 `ui.toast(..).success()`；耗时操作按钮 `.loading(true)`。
 - **空状态**：无输入时输出区显示占位（placeholder 或 `ui.empty`），不显示错误。
 - **图标**：统一用 `IconName`，每个工具一个固定图标（见 `registry.rs`），同类操作同图标（复制=Copy，粘贴=Clipboard，
   清空=Eraser，打开=FileOpen，保存=Save，交换=ArrowLeftRight，收藏=Star，置顶=Pin，设置=Settings）。
-- **键盘**：`Ctrl+K` 快速搜索、`Ctrl+,` 打开设置、`Alt+Home` 返回主页、`Ctrl+Shift+C` 复制当前工具输出、`Ctrl+Shift+T` 窗口置顶、`Ctrl+B` 折叠侧边栏；
-  按钮通过 `.action(..)` 绑定命令以自动显示快捷键。
+- **键盘**：`Ctrl+K` 快速搜索、`Ctrl+,` 设置、`Alt+Home` 主页、`Ctrl+W` 关闭标签页、`Ctrl+Tab` / `Ctrl+Shift+Tab` 切换标签页、
+  `Ctrl+Shift+C` 复制当前工具输出、`Ctrl+Shift+T` 窗口置顶、`Ctrl+B` 显示/隐藏侧栏；按钮通过 `.action(..)` 绑定命令以自动显示快捷键。
 - **可访问性**：纯图标按钮必须有 `tooltip`（CPUI 的 `.button(label).icon_only()` 同时作为无障碍标签）。
+  注意：容器里的图标若带 `.tooltip(..)` 会成为可交互控件并抢走点击——可点击的自绘容器内不要给图标加 tooltip，需要提示时改用原生按钮/切换。
 
 ## 9. i18n 规范
 
@@ -240,7 +269,11 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 ## 11. 测试规范
 
 - core：每个函数都有单测；对随机输出（UUID/密码）测格式与约束而非具体值。
-- UI 冒烟测试（`crates/featherkit/tests/smoke.rs`）：用 `FeatherKit::for_test()`（内存设置，不读写磁盘）离屏渲染欢迎页、主页、设置页及 `TOOLS` 中全部工具，覆盖亮/暗、宽/窄与侧边栏展开/折叠。
+- UI 冒烟测试（`crates/featherkit/tests/smoke.rs`）：用 `FeatherKit::for_test()`（内存设置，不读写磁盘）离屏渲染首次设置、开始页、设置面板的每一页、快速搜索及 `TOOLS` 中全部工具，覆盖亮/暗、宽/窄与侧边栏显示/隐藏。
+  截图：`FEATHERKIT_SCREENSHOTS=1`（`=all` 另截全部工具到 `target/screenshots/tools/`）；过渡动画按真实时间推进，截图前按 70ms 间隔多画几帧。
+- 交互测试（`crates/featherkit/tests/interaction.rs`）：通过 `ctx.input`（指针、按键、快捷键）驱动，并固定 `ctx.input.time` 让动画可复现。
+- Winc 参考截图（可选，耗时较长）：在 `ref/Winc` 下运行
+  `CARGO_TARGET_DIR=<repo>/target/winc-ref WINC_SNAPSHOT_DIR=<repo>/target/winc-shots cargo test -p winc-app --release --locked -- --ignored snapshot_`，不修改 `ref/`。
 - i18n 测试：`crates/featherkit/tests/i18n.rs` 验证 `translations().check()` 为空。
 
 ## 12. 提交与交付

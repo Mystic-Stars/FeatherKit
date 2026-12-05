@@ -4,6 +4,24 @@ All notable changes to FeatherKit are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **Winc-style interface**: the window now follows the island layout of the Winc editor — two
+  rounded cards (sidebar and content) on a slightly darker frame, a title bar and a status bar on
+  the frame, neutral grey selection, 13 px text and 28 px controls.
+- **Themes**: four built-in palettes from Winc — Daylight (default light), Rice Paper, Night Flight
+  (default dark) and Distant Hills — chosen separately for light and dark appearance. They replace
+  the seven accent presets (the old `accent` setting is ignored).
+- **Tabs**: opened tools stay as tabs at the top of the content card (persisted across launches);
+  `Ctrl+W` closes a tab, `Ctrl+Tab` / `Ctrl+Shift+Tab` switch tabs.
+- **Start page**: the home page is a calm centered column with the clipboard finding, start actions
+  with shortcuts, recent tools and favorites (the category card grid is gone).
+- **Settings**: a modal panel with a page list and a search field, grouped rows without icons, theme
+  preview tiles, a font size stepper, a keyboard shortcut page and an About page.
+- **Quick Search** opens as a panel near the top of the window; the sidebar hides completely with
+  `Ctrl+B` (no icon rail) and can be resized by dragging the gap between the cards.
+- **Status bar** with breadcrumbs, output size, update notice and quick toggles for pinning,
+  appearance and settings.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added

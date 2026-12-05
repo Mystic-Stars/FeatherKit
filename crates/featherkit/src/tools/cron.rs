@@ -181,12 +181,12 @@ impl Tool for CronTool {
 
         // Syntax cheatsheet card
         w::section(ui, t!("cron-cheatsheet"), |ui| {
+            let panel_bg = crate::theme::group_bg(&ui.theme());
             ui.column()
                 .w_fill()
                 .p(12)
-                .bg_surface()
-                .bordered()
-                .rounded_lg()
+                .bg(panel_bg)
+                .rounded(crate::theme::RADIUS_PANEL)
                 .children(|ui| {
                     ui.text(t!("cron-cheatsheet-body")).mono().text_sm().muted();
                 });

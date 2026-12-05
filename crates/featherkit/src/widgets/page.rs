@@ -5,14 +5,24 @@ use std::fmt::Display;
 
 use cpui::{IconName, Ui};
 
+use crate::theme::{self, RADIUS_PANEL};
+
 thread_local! {
     /// Number of rows already placed in the innermost open [`group`], or `None` outside one.
     static GROUP_ROWS: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
-/// Renders the small semibold muted caption used above every content block.
+/// Renders the small muted caption used above every content block.
 pub fn block_title(ui: &mut Ui<'_>, title: impl Display) {
-    ui.text(title).text_sm().font_semibold().muted().truncate();
+    ui.text(title).text_sm().font_medium().muted().truncate();
+}
+
+/// Renders the faint caption above a settings-style group (Winc's group heading).
+pub fn group_caption(ui: &mut Ui<'_>, title: impl Display) {
+    let dim = theme::text_dim(&ui.theme());
+    ui.row().w_fill().px(4).children(|ui| {
+        ui.text(title).text_sm().text_color(dim).truncate();
+    });
 }
 
 /// Renders a titled vertical block with consistent spacing (free-form content).
@@ -23,16 +33,16 @@ pub fn section(ui: &mut Ui<'_>, title: impl Display, body: impl FnOnce(&mut Ui<'
     });
 }
 
-/// Renders one surface card holding a list of rows separated by hairlines.
+/// Renders one tinted rounded block holding a list of rows separated by inset hairlines.
 ///
 /// [`option_row`](crate::widgets::option_row) and [`value_row`](crate::widgets::value_row)
 /// declared inside render flat and insert the separators themselves.
 pub fn group(ui: &mut Ui<'_>, body: impl FnOnce(&mut Ui<'_>)) {
+    let bg = theme::group_bg(&ui.theme());
     ui.column()
         .w_fill()
-        .bg_surface()
-        .bordered()
-        .rounded_lg()
+        .bg(bg)
+        .rounded(RADIUS_PANEL)
         .children(|ui| {
             let outer = GROUP_ROWS.with(|c| c.replace(Some(0)));
             body(ui);
@@ -42,8 +52,8 @@ pub fn group(ui: &mut Ui<'_>, body: impl FnOnce(&mut Ui<'_>)) {
 
 /// Renders a titled [`group`].
 pub fn group_section(ui: &mut Ui<'_>, title: impl Display, body: impl FnOnce(&mut Ui<'_>)) {
-    ui.column().w_fill().gap(8).children(|ui| {
-        block_title(ui, title);
+    ui.column().w_fill().gap(6).children(|ui| {
+        group_caption(ui, title);
         group(ui, body);
     });
 }
@@ -54,7 +64,9 @@ pub(crate) fn enter_group_row(ui: &mut Ui<'_>) -> bool {
     match GROUP_ROWS.with(Cell::get) {
         Some(n) => {
             if n > 0 {
-                ui.separator();
+                ui.row().w_fill().px(14).children(|ui| {
+                    ui.separator();
+                });
             }
             GROUP_ROWS.with(|c| c.set(Some(n + 1)));
             true
@@ -93,9 +105,9 @@ pub fn inline_field(
     label: impl Display,
     control: impl FnOnce(&mut Ui<'_>),
 ) {
-    let muted = ui.theme().muted_foreground;
-    ui.row().gap(8).items_center().children(|ui| {
-        ui.icon(icon).size(15).text_color(muted);
+    let dim = theme::text_dim(&ui.theme());
+    ui.row().gap(6).items_center().children(|ui| {
+        ui.icon(icon).size(14).text_color(dim);
         ui.text(label).text_sm().muted();
         control(ui);
     });

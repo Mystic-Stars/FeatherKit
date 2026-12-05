@@ -1,20 +1,22 @@
-//! Minimalist, modern first-start onboarding experience built with native CPUI widgets.
+//! First-run setup shown in the content card (Winc's "first-time setup" on its start page):
+//! language, appearance, themes and window style apply as soon as they are clicked, and
+//! "Get Started" switches to the start page.
 
-use std::fmt::Display;
-
-use cpui::{Align, Appearance, IconName, Ui, t};
+use cpui::{Align, Ui, t};
 
 use crate::registry::TOOLS;
-use crate::settings::{AppearancePref, Settings};
-use crate::shell::settings_page::resolve_system_language;
-use crate::shell::{brand_icon, titlebar, window_chrome};
+use crate::settings::Settings;
+use crate::shell::settings_page::{
+    appearance_tabs, dark_theme_tiles, language_select, light_theme_tiles,
+};
+use crate::shell::window_chrome;
 use crate::theme;
 use crate::widgets as w;
 
-/// Placeholder for option rows rendered without a description.
-const NO_DESC: Option<&str> = None;
+/// Width of the setup column.
+const COLUMN_W: f32 = 520.0;
 
-/// Events emitted by the onboarding welcome screen.
+/// Events emitted by the first-run setup.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct WelcomeEvents {
     /// One or more preferences changed and should be saved.
@@ -23,80 +25,49 @@ pub struct WelcomeEvents {
     pub chrome_changed: bool,
 }
 
-/// Renders the centered, minimalist onboarding view.
+/// Renders the first-run setup page.
 pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> WelcomeEvents {
     let mut ev = WelcomeEvents::default();
     let mut retheme = false;
     let t = ui.theme();
+    let dim = theme::text_dim(&t);
     let (_, win_h) = ui.window_size();
-    let reserved = if !settings.use_system_titlebar && window_chrome::supports_frameless() {
-        titlebar::TITLEBAR_HEIGHT
-    } else {
-        0.0
-    };
-    let min_canvas_h = (win_h - reserved).max(460.0);
+    let top = (win_h * 0.07).clamp(20.0, 64.0);
 
     ui.scroll().fill().children(|ui| {
         ui.column()
             .w_fill()
-            .min_h(min_canvas_h)
-            .center()
+            .items_center()
             .px(24)
-            .py(32)
+            .pt(top)
+            .pb(32)
             .children(|ui| {
-                ui.column()
-                    .w_fill()
-                    .max_w(520)
-                    .gap(28)
-                    .items_center()
-                    .children(|ui| {
-                        // Identity: bare brand mark, title, one plain sentence
-                        ui.column().w_fill().gap(14).items_center().children(|ui| {
-                            if let Some(bmp) = brand_icon() {
-                                ui.image(bmp).size(56, 56);
-                            } else {
-                                ui.icon(IconName::Leaf).size(40).text_color(t.accent);
-                            }
-                            ui.column().w_fill().gap(6).items_center().children(|ui| {
-                                ui.text(t!("app-welcome-title"))
-                                    .text_size(24)
-                                    .font_semibold()
-                                    .text_align(Align::Center);
-                                ui.text(t!("app-welcome-desc", count = TOOLS.len()))
-                                    .muted()
-                                    .text_align(Align::Center);
-                            });
-                        });
+                ui.column().w_fill().max_w(COLUMN_W).gap(20).children(|ui| {
+                    ui.column().w_fill().px(4).gap(4).children(|ui| {
+                        ui.text(t!("app-welcome-title"))
+                            .text_size(t.font_size + 11.0);
+                        ui.text(t!("app-welcome-desc", count = TOOLS.len()))
+                            .text_color(dim);
+                    });
 
-                        // Preferences: same group/option_row layout as the Settings page
-                        ui.column().w_fill().gap(8).children(|ui| {
-                            preferences(ui, settings, &mut ev, &mut retheme);
-                            ui.text(t!("app-welcome-note")).text_sm().muted();
-                        });
+                    preferences(ui, settings, &mut ev, &mut retheme);
 
-                        // Primary action + shortcut legend
-                        ui.column().w_fill().gap(14).items_center().children(|ui| {
-                            if ui
-                                .button(t!("app-welcome-start"))
-                                .primary()
-                                .large()
-                                .w(200)
-                                .clicked()
-                            {
+                    ui.row()
+                        .w_fill()
+                        .px(4)
+                        .gap(12)
+                        .items_center()
+                        .children(|ui| {
+                            ui.text(t!("app-welcome-note"))
+                                .text_sm()
+                                .text_color(dim)
+                                .w_fill();
+                            if ui.button(t!("app-welcome-start")).primary().clicked() {
                                 settings.welcome_shown = true;
                                 ev.settings_changed = true;
                             }
-                            ui.flow()
-                                .gap_x(16)
-                                .gap_y(6)
-                                .justify_center()
-                                .items_center()
-                                .children(|ui| {
-                                    shortcut(ui, t!("app-search-dialog-title"), "Ctrl+K");
-                                    shortcut(ui, t!("app-settings"), "Ctrl+,");
-                                });
                         });
-                    });
+                });
             });
     });
 
@@ -114,95 +85,52 @@ fn preferences(
     ev: &mut WelcomeEvents,
     retheme: &mut bool,
 ) {
-    w::group(ui, |ui| {
-        w::option_row(
-            ui,
-            IconName::Globe,
-            t!("settings-language"),
-            NO_DESC,
-            |ui| {
-                let mut choice: u8 = match settings.language.as_deref() {
-                    Some("en-US") => 1,
-                    Some("zh-CN") => 2,
-                    _ => 0,
-                };
-                let options = [
-                    (0u8, t!("settings-language-system").to_string()),
-                    (1u8, "English".to_owned()),
-                    (2u8, "简体中文".to_owned()),
-                ];
-                if ui.select(&mut choice, &options).w(168).changed() {
-                    match choice {
-                        1 => {
-                            settings.language = Some("en-US".to_owned());
-                            ui.set_language("en-US");
-                        }
-                        2 => {
-                            settings.language = Some("zh-CN".to_owned());
-                            ui.set_language("zh-CN");
-                        }
-                        _ => {
-                            settings.language = None;
-                            ui.set_language(resolve_system_language());
-                        }
-                    }
-                    ui.set_title(t!("app-title"));
-                    ev.settings_changed = true;
-                }
-            },
-        );
-
-        w::option_row(ui, IconName::Sun, t!("settings-theme"), NO_DESC, |ui| {
-            let choices = [
-                (AppearancePref::System, t!("settings-theme-system")),
-                (AppearancePref::Light, t!("settings-theme-light")),
-                (AppearancePref::Dark, t!("settings-theme-dark")),
-            ];
-            if ui.tabs(&mut settings.appearance, &choices).changed() {
-                ui.set_appearance(Appearance::from(settings.appearance));
+    w::group_section(ui, t!("app-welcome-setup"), |ui| {
+        setup_row(ui, t!("settings-language"), |ui| {
+            ev.settings_changed |= language_select(ui, settings);
+        });
+        setup_row(ui, t!("settings-theme"), |ui| {
+            ev.settings_changed |= appearance_tabs(ui, settings);
+        });
+        setup_row(ui, t!("settings-light-theme"), |ui| {
+            if light_theme_tiles(ui, settings) {
                 *retheme = true;
                 ev.settings_changed = true;
             }
         });
-
-        w::option_row(
-            ui,
-            IconName::Palette,
-            t!("settings-accent"),
-            NO_DESC,
-            |ui| {
-                if w::accent_picker(ui, &mut settings.accent) {
-                    *retheme = true;
+        setup_row(ui, t!("settings-dark-theme"), |ui| {
+            if dark_theme_tiles(ui, settings) {
+                *retheme = true;
+                ev.settings_changed = true;
+            }
+        });
+        if window_chrome::supports_frameless() {
+            setup_row(ui, t!("settings-window-frame"), |ui| {
+                let modes = [
+                    (false, t!("settings-window-frameless")),
+                    (true, t!("settings-window-system")),
+                ];
+                if ui.tabs(&mut settings.use_system_titlebar, &modes).changed() {
+                    ev.chrome_changed = true;
                     ev.settings_changed = true;
                 }
-            },
-        );
-
-        if window_chrome::supports_frameless() {
-            w::option_row(
-                ui,
-                IconName::FloatingWindow,
-                t!("settings-window-frame"),
-                NO_DESC,
-                |ui| {
-                    let modes = [
-                        (false, t!("settings-window-frameless")),
-                        (true, t!("settings-window-system")),
-                    ];
-                    if ui.tabs(&mut settings.use_system_titlebar, &modes).changed() {
-                        ev.chrome_changed = true;
-                        ev.settings_changed = true;
-                    }
-                },
-            );
+            });
         }
     });
 }
 
-/// Renders a `label + key chord` pair for the shortcut legend.
-fn shortcut(ui: &mut Ui<'_>, label: impl Display, keys: &str) {
-    ui.row().gap(6).items_center().children(|ui| {
-        ui.text(label).text_sm().muted();
-        ui.kbd(keys);
-    });
+/// A setup row: name on the left, control on the right.
+fn setup_row(ui: &mut Ui<'_>, name: impl std::fmt::Display, control: impl FnOnce(&mut Ui<'_>)) {
+    w::page::enter_group_row(ui);
+    ui.row()
+        .w_fill()
+        .min_h(48)
+        .px(14)
+        .py(8)
+        .gap(16)
+        .items_center()
+        .children(|ui| {
+            ui.text(name).w_fill().text_align(Align::Start);
+            ui.row().gap(8).items_center().children(control);
+        });
 }

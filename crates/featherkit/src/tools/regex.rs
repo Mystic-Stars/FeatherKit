@@ -116,13 +116,13 @@ impl Tool for RegexTool {
             // Highlighted preview via native rich_text
             if !self.result.preview_spans.is_empty() {
                 w::section(ui, t!("regex-preview"), |ui| {
+                    let panel_bg = crate::theme::group_bg(&ui.theme());
                     ui.scroll()
                         .w_fill()
                         .max_h(200)
                         .p(12)
-                        .bg_surface()
-                        .bordered()
-                        .rounded_lg()
+                        .bg(panel_bg)
+                        .rounded(crate::theme::RADIUS_PANEL)
                         .children(|ui| {
                             ui.rich_text::<()>(|rt| {
                                 for span in &self.result.preview_spans {

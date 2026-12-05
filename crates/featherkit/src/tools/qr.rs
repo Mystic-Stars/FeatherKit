@@ -123,14 +123,14 @@ impl Tool for QrTool {
             ui.alert(err).title(t!("common-error")).danger();
         } else if let Some(ref bmp) = self.bitmap {
             let preview_side = (self.size_px as f32).clamp(160.0, 320.0);
+            let panel_bg = crate::theme::group_bg(&ui.theme());
             ui.column()
                 .w_fill()
                 .p(20)
                 .gap(14)
                 .center()
-                .bg_surface()
-                .bordered()
-                .rounded_lg()
+                .bg(panel_bg)
+                .rounded(crate::theme::RADIUS_PANEL)
                 .children(|ui| {
                     // Fixed crisp white backing so dark theme never breaks QR scanner contrast
                     ui.column()
@@ -160,13 +160,13 @@ impl Tool for QrTool {
                     }
                 });
         } else {
+            let panel_bg = crate::theme::group_bg(&ui.theme());
             ui.column()
                 .w_fill()
                 .py(32)
                 .center()
-                .bg_surface()
-                .bordered()
-                .rounded_lg()
+                .bg(panel_bg)
+                .rounded(crate::theme::RADIUS_PANEL)
                 .children(|ui| {
                     ui.empty(t!("qr-empty")).icon(IconName::Smartphone);
                 });

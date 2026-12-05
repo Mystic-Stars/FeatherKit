@@ -5,12 +5,14 @@ use cpui::{CursorIcon, IconName, Key, Ui, t};
 use crate::i18n;
 use crate::registry::{TOOLS, ToolId, meta, search};
 use crate::settings::Settings;
+use crate::theme::{self, RADIUS_ROW};
+use crate::widgets::{ModalPlace, ModalSpec, modal};
 
 /// Dialog key for the Quick Search palette.
 pub const QUICK_SEARCH_DIALOG: (&str, &str) = ("app", "quick-search");
 
 /// Result rows visible at once; the list scrolls beyond this without cutting a row in half.
-const VISIBLE_ROWS: usize = 6;
+const VISIBLE_ROWS: usize = 8;
 
 /// Why a row is listed: shown on the right of each result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,32 +38,49 @@ fn empty_query_order(recent: &[ToolId], favorites: &[ToolId]) -> Vec<(ToolId, Or
     out
 }
 
-/// State for the Ctrl+K quick search dialog.
+/// State for the Ctrl+K quick search palette.
 #[derive(Default)]
 pub struct QuickSearchState {
+    pub open: bool,
     pub query: String,
     pub selected: usize,
 }
 
 impl QuickSearchState {
-    /// Resets query and selection when opening the palette.
-    pub fn reset(&mut self) {
+    /// Opens the palette with an empty query.
+    pub fn open(&mut self) {
+        self.open = true;
         self.query.clear();
         self.selected = 0;
     }
 }
 
-/// Renders the Ctrl+K Quick Search modal dialog; returns `Some(ToolId)` when the user selects a tool.
+/// Width of the palette (Winc's quick-open panel).
+const PALETTE_W: f32 = 560.0;
+/// Distance of the palette from the top of the window.
+const PALETTE_TOP: f32 = 56.0;
+/// Height of a result row.
+const ROW_H: f32 = 36.0;
+
+/// Renders the Ctrl+K Quick Search palette; returns `Some(ToolId)` when the user picks a tool.
 pub fn quick_search_dialog(
     ui: &mut Ui<'_>,
     state: &mut QuickSearchState,
     settings: &Settings,
 ) -> Option<ToolId> {
     let mut chosen: Option<ToolId> = None;
+    let spec = ModalSpec {
+        width: PALETTE_W,
+        height: None,
+        place: ModalPlace::Top(PALETTE_TOP),
+        dim: 0.6,
+    };
+    let mut open = state.open;
 
-    ui.dialog(QUICK_SEARCH_DIALOG)
-        .title(t!("app-search-dialog-title"))
-        .children(|ui| {
+    modal(ui, QUICK_SEARCH_DIALOG, &mut open, spec, |ui| {
+        let t = ui.theme();
+        let dim = theme::text_dim(&t);
+        ui.column().w_fill().p(6).gap(4).children(|ui| {
             let input_resp = ui
                 .text_input(&mut state.query)
                 .icon(IconName::Search)
@@ -102,89 +121,91 @@ pub fn quick_search_dialog(
             }
 
             if results.is_empty() {
-                ui.column().w_fill().py(24).center().children(|ui| {
+                ui.column().w_fill().py(20).center().children(|ui| {
                     ui.empty(t!("app-search-empty"))
                         .icon(IconName::Search)
                         .description(t!("app-search-empty-desc"));
                 });
             } else {
-                let t = ui.theme();
                 let active_bg = t.muted;
-                let hover_bg = t.surface.mix(t.muted, 0.5);
-                let row_h = 52.0f32;
-                let h = results.len().min(VISIBLE_ROWS) as f32 * row_h;
+                let hover_bg = theme::hover_bg(&t);
+                let h = results.len().min(VISIBLE_ROWS) as f32 * ROW_H;
 
-                ui.list(results.len())
-                    .row_height(row_h)
-                    .h(h)
-                    .rounded_md()
-                    .show(|ui, i| {
-                        let (id, origin) = results[i];
-                        let m = meta(id);
-                        let selected = i == state.selected;
-                        let bg = if selected { active_bg } else { t.surface };
-                        let (_, resp) = ui
-                            .row()
-                            .w_fill()
-                            .h(row_h)
-                            .px(12)
-                            .gap(10)
-                            .items_center()
-                            .bg(bg)
-                            .rounded_md()
-                            .hover(|s| s.bg(if selected { active_bg } else { hover_bg }))
-                            .children_with_response(|ui| {
-                                ui.icon(m.icon).size(17).text_color(if selected {
-                                    t.foreground
-                                } else {
-                                    t.muted_foreground
-                                });
-                                ui.column().w_fill().gap(1).children(|ui| {
-                                    ui.text(i18n::msg(m.name_id)).font_medium().truncate();
-                                    ui.text(i18n::msg(m.desc_id)).text_sm().muted().truncate();
-                                });
-                                let tag = match origin {
-                                    Origin::Recent => t!("app-recent"),
-                                    Origin::Favorite => t!("app-favorites"),
-                                    Origin::Catalog => i18n::msg(m.category.label_id()),
-                                };
-                                ui.text(tag).text_sm().muted();
+                ui.list(results.len()).row_height(ROW_H).h(h).show(|ui, i| {
+                    let (id, origin) = results[i];
+                    let m = meta(id);
+                    let selected = i == state.selected;
+                    let bg = if selected {
+                        active_bg
+                    } else {
+                        t.surface.alpha(0.0)
+                    };
+                    let (_, resp) = ui
+                        .row()
+                        .w_fill()
+                        .h(ROW_H)
+                        .px(10)
+                        .gap(10)
+                        .items_center()
+                        .bg(bg)
+                        .rounded(RADIUS_ROW)
+                        .when(!selected, |r| r.hover(|s| s.bg(hover_bg)))
+                        .children_with_response(|ui| {
+                            ui.icon(m.icon).size(16).text_color(if selected {
+                                t.foreground
+                            } else {
+                                t.muted_foreground
                             });
-                        if resp.hovered() {
-                            ui.set_cursor(CursorIcon::Pointer);
-                        }
-                        if resp.clicked() {
-                            chosen = Some(id);
-                        }
-                    });
+                            ui.text(i18n::msg(m.name_id))
+                                .layout_priority(1.0)
+                                .truncate();
+                            ui.text(i18n::msg(m.desc_id))
+                                .text_sm()
+                                .text_color(dim)
+                                .w_fill()
+                                .truncate();
+                            let tag = match origin {
+                                Origin::Recent => t!("app-recent"),
+                                Origin::Favorite => t!("app-favorites"),
+                                Origin::Catalog => i18n::msg(m.category.label_id()),
+                            };
+                            ui.text(tag).text_sm().text_color(dim);
+                        });
+                    if resp.hovered() {
+                        ui.set_cursor(CursorIcon::Pointer);
+                    }
+                    if resp.clicked() {
+                        chosen = Some(id);
+                    }
+                });
             }
 
             // Keyboard shortcut legend footer
             ui.row()
                 .w_fill()
-                .pt(4)
-                .gap(12)
+                .px(6)
+                .pt(2)
+                .pb(2)
+                .gap(14)
                 .items_center()
                 .children(|ui| {
-                    ui.row().gap(4).items_center().children(|ui| {
-                        ui.kbd("↑↓");
-                        ui.text(t!("app-search-hint-nav")).text_sm().muted();
-                    });
-                    ui.row().gap(4).items_center().children(|ui| {
-                        ui.kbd("Enter");
-                        ui.text(t!("app-search-hint-open")).text_sm().muted();
-                    });
-                    ui.row().gap(4).items_center().children(|ui| {
-                        ui.kbd("Esc");
-                        ui.text(t!("app-search-hint-close")).text_sm().muted();
-                    });
+                    hint(ui, "↑↓", t!("app-search-hint-nav"));
+                    hint(ui, "Enter", t!("app-search-hint-open"));
+                    hint(ui, "Esc", t!("app-search-hint-close"));
                 });
         });
+    });
 
-    if chosen.is_some() {
-        ui.close_dialog(QUICK_SEARCH_DIALOG);
-    }
+    state.open = open && chosen.is_none();
     chosen
+}
+
+fn hint(ui: &mut Ui<'_>, keys: &str, label: impl std::fmt::Display) {
+    let dim = theme::text_dim(&ui.theme());
+    ui.row().gap(6).items_center().children(|ui| {
+        ui.kbd(keys);
+        ui.text(label).text_sm().text_color(dim);
+    });
 }
 
 #[cfg(test)]

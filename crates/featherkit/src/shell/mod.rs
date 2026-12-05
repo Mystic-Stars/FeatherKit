@@ -9,6 +9,8 @@ pub mod header;
 pub mod home;
 pub mod settings_page;
 pub mod sidebar;
+pub mod status_bar;
+pub mod tabs;
 pub mod titlebar;
 pub mod update_dialog;
 pub mod welcome;

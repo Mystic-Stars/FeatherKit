@@ -30,3 +30,6 @@ FeatherKit is licensed under the MIT License and builds on open-source libraries
 
 - [DevToys](https://devtoys.app) (MIT License) — Swiss Army knife for developers.
 - [CPUI](https://cpui.io) (Apache-2.0 License) — Lightweight native Rust desktop UI.
+- [Winc](https://winc.si) (GPL-3.0-or-later) — The interface layout, metrics and the four built-in
+  color palettes follow Winc's design. Only design values (colors, sizes, layout) are referenced;
+  no Winc source code is included in FeatherKit.

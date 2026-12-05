@@ -1,5 +1,7 @@
-//! Left navigation sidebar supporting expanded and collapsed (icon-only rail) modes,
-//! plus a layout-stable Recent Tools dropdown menu that never shifts category items.
+//! Left navigation card: home, recent tools, favorites, and foldable tool categories.
+//!
+//! Drawn inside the sidebar island. Rows use CPUI's `sidebar_item`, whose selected fill is the
+//! neutral `muted` token (Winc marks the current row with grey, never with the accent).
 
 use cpui::{Align, CursorIcon, IconName, Response, Side, Style, Ui, t};
 
@@ -7,8 +9,9 @@ use crate::actions::Command;
 use crate::app::Page;
 use crate::i18n;
 use crate::registry::{Category, ToolId, meta, tools_in};
-use crate::settings::{SIDEBAR_COLLAPSED_WIDTH, Settings};
+use crate::settings::Settings;
 use crate::shell::brand_icon;
+use crate::theme::{self, RADIUS_ROW};
 use crate::widgets::search_trigger;
 
 /// Events emitted by the sidebar that require root application state updates.
@@ -24,90 +27,38 @@ pub struct SidebarEvents {
     pub open_search: bool,
 }
 
-/// Draws the left navigation sidebar in either expanded or collapsed icon-only mode.
+/// Draws the sidebar content; the caller provides the card around it.
 ///
-/// `show_brand_header` should be `true` when the OS native title bar is active (so the
-/// sidebar shows the app logo and collapse toggle), and `false` when the custom frameless
-/// title bar already displays them.
+/// `show_brand_header` is `true` when the OS title bar is used: the card then starts with the
+/// brand, the hide button and the Quick Search entry that the custom title bar would show.
 pub fn show(
     ui: &mut Ui<'_>,
     page: &mut Page,
     settings: &Settings,
     show_brand_header: bool,
-    has_update: bool,
-) -> SidebarEvents {
-    if settings.sidebar_collapsed {
-        show_collapsed(ui, page, settings, show_brand_header, has_update)
-    } else {
-        show_expanded(ui, page, settings, show_brand_header, has_update)
-    }
-}
-
-fn show_expanded(
-    ui: &mut Ui<'_>,
-    page: &mut Page,
-    settings: &Settings,
-    show_brand_header: bool,
-    has_update: bool,
 ) -> SidebarEvents {
     let mut ev = SidebarEvents::default();
-    let t = ui.theme();
-    let bg = t.background.mix(t.muted, 0.48);
-    let accent_fg = t.accent_foreground;
 
-    ui.column().fill().bg(bg).p(10).gap(8).children(|ui| {
-        // Brand header + collapse toggle (shown when system window title bar is used)
+    ui.column().fill().px(8).pt(8).gap(8).children(|ui| {
         if show_brand_header {
-            ui.row()
-                .w_fill()
-                .px(4)
-                .py(2)
-                .gap(8)
-                .items_center()
-                .children(|ui| {
-                    if let Some(bmp) = brand_icon() {
-                        ui.image(bmp).size(24, 24);
-                    } else {
-                        ui.row()
-                            .size(24, 24)
-                            .center()
-                            .bg(t.accent)
-                            .rounded_md()
-                            .children(|ui| {
-                                ui.icon(IconName::Sparkle).size(14).text_color(accent_fg);
-                            });
-                    }
-                    ui.text(t!("app-title")).font_semibold().w_fill().truncate();
-                    ui.button(t!("app-sidebar-collapse"))
-                        .ghost()
-                        .small()
-                        .icon(IconName::SidebarCollapsed)
-                        .icon_only()
-                        .tooltip(t!("app-sidebar-collapse"))
-                        .action(Command::ToggleSidebar);
-                });
+            brand_header(ui);
+            if search_trigger(ui, 28.0) {
+                ev.open_search = true;
+            }
         }
 
-        // Quick search entry (the title bar hosts it when the custom frameless bar is active)
-        if show_brand_header && search_trigger(ui, 32.0) {
-            ev.open_search = true;
-        }
-
-        // Scrollable navigation list
-        ui.scroll().w_fill().h_fill().gap(2).children(|ui| {
-            // Home
+        ui.scroll().w_fill().h_fill().pb(8).gap(1).children(|ui| {
             ui.sidebar_item(page, Page::Home, t!("app-home"))
                 .icon(IconName::Home);
 
-            // Layout-stable single-row Recent Tools dropdown trigger (never shifts categories below)
+            // Layout-stable single-row Recent Tools dropdown trigger (never shifts categories)
             if settings.show_recent {
-                let trigger = recent_expanded_trigger(ui, settings.recent.len());
+                let trigger = recent_trigger(ui, settings.recent.len());
                 recent_dropdown(ui, &trigger, settings, &mut ev);
             }
 
-            // Favorites (explicitly pinned by user)
             if !settings.favorites.is_empty() {
-                ui.sidebar_label(t!("app-favorites"));
+                caption(ui, t!("app-favorites"), None);
                 for &id in &settings.favorites {
                     let m = meta(id);
                     ui.key(("fav", id), |ui| {
@@ -117,15 +68,16 @@ fn show_expanded(
                 }
             }
 
-            // All categories
             for &cat in Category::ALL {
                 let collapsed = settings.is_category_collapsed(cat);
                 let holds_active = tools_in(cat).any(|m| *page == Page::Tool(m.id));
-                ui.key(("cat-head", cat), |ui| {
-                    if category_header(ui, cat, collapsed, holds_active) {
-                        ev.toggle_category = Some(cat);
-                    }
+                let fold = Some((collapsed, collapsed && holds_active));
+                let clicked = ui.key(("cat-head", cat), |ui| {
+                    caption(ui, i18n::msg(cat.label_id()), fold)
                 });
+                if clicked {
+                    ev.toggle_category = Some(cat);
+                }
                 if collapsed {
                     continue;
                 }
@@ -140,170 +92,84 @@ fn show_expanded(
                 }
             }
         });
-
-        // Footer: Settings
-        ui.separator();
-        ui.sidebar_item(page, Page::Settings, t!("app-settings"))
-            .icon(IconName::Settings)
-            .when(has_update, |item| item.badge(t!("update-sidebar-badge")));
     });
 
     ev
 }
 
-fn show_collapsed(
-    ui: &mut Ui<'_>,
-    page: &mut Page,
-    settings: &Settings,
-    show_brand_header: bool,
-    has_update: bool,
-) -> SidebarEvents {
-    let mut ev = SidebarEvents::default();
-    let t = ui.theme();
-    let bg = t.background.mix(t.muted, 0.48);
-
-    ui.column()
-        .w(SIDEBAR_COLLAPSED_WIDTH)
-        .h_fill()
-        .bg(bg)
-        .px(6)
-        .py(8)
-        .gap(6)
+fn brand_header(ui: &mut Ui<'_>) {
+    let accent = ui.theme().accent;
+    ui.row()
+        .w_fill()
+        .pl(6)
+        .gap(8)
         .items_center()
         .children(|ui| {
-            // Expand toggle & search trigger when OS native title bar is active
-            if show_brand_header {
-                ui.button(t!("app-sidebar-expand"))
-                    .ghost()
-                    .icon(IconName::Sidebar)
-                    .icon_only()
-                    .tooltip(t!("app-sidebar-expand"))
-                    .action(Command::ToggleSidebar);
-
-                ui.button(t!("app-search"))
-                    .ghost()
-                    .icon(IconName::Search)
-                    .icon_only()
-                    .tooltip(t!("app-search"))
-                    .action(Command::FocusSearch);
-
-                rail_divider(ui);
-            }
-
-            // Scrollable icon-only navigation rail
-            ui.scroll()
-                .w_fill()
-                .h_fill()
-                .gap(4)
-                .items_center()
-                .children(|ui| {
-                    // Home
-                    if rail_icon_button(ui, IconName::Home, t!("app-home"), *page == Page::Home) {
-                        *page = Page::Home;
-                    }
-
-                    // Recent Tools dropdown button
-                    if settings.show_recent {
-                        let recent_resp = ui
-                            .button(t!("app-recent"))
-                            .ghost()
-                            .icon(IconName::History)
-                            .icon_only()
-                            .tooltip(t!("app-recent"))
-                            .response();
-                        recent_dropdown(ui, &recent_resp, settings, &mut ev);
-                    }
-
-                    // Favorites
-                    if !settings.favorites.is_empty() {
-                        rail_divider(ui);
-                        for &id in &settings.favorites {
-                            let m = meta(id);
-                            ui.key(("rail-fav", id), |ui| {
-                                if rail_icon_button(
-                                    ui,
-                                    m.icon,
-                                    i18n::msg(m.name_id),
-                                    *page == Page::Tool(id),
-                                ) {
-                                    *page = Page::Tool(id);
-                                }
-                            });
-                        }
-                    }
-
-                    // Categories (separated cleanly by subtle hairlines, no text labels)
-                    for &cat in Category::ALL {
-                        rail_divider(ui);
-                        for item in tools_in(cat) {
-                            let active =
-                                *page == Page::Tool(item.id) && !settings.is_favorite(item.id);
-                            ui.key(("rail-cat", item.id), |ui| {
-                                if rail_icon_button(ui, item.icon, i18n::msg(item.name_id), active)
-                                {
-                                    *page = Page::Tool(item.id);
-                                }
-                            });
-                        }
-                    }
-                });
-
-            // Footer: Settings
-            ui.separator();
-            let settings_label = if has_update {
-                format!("{} ({})", t!("app-settings"), t!("update-sidebar-badge"))
+            if let Some(bmp) = brand_icon() {
+                ui.image(bmp).size(18, 18);
             } else {
-                t!("app-settings").to_string()
-            };
-            if rail_icon_button(
-                ui,
-                IconName::Settings,
-                settings_label,
-                *page == Page::Settings,
-            ) {
-                *page = Page::Settings;
+                ui.icon(IconName::Leaf).size(16).text_color(accent);
             }
+            ui.text(t!("app-title")).font_semibold().w_fill().truncate();
+            ui.button(t!("app-sidebar-collapse"))
+                .ghost()
+                .small()
+                .icon(IconName::Sidebar)
+                .icon_only()
+                .tooltip(t!("app-sidebar-collapse"))
+                .action(Command::ToggleSidebar);
         });
-
-    ev
 }
 
-/// Foldable category caption styled like `sidebar_label`; returns `true` when clicked.
-fn category_header(ui: &mut Ui<'_>, cat: Category, collapsed: bool, holds_active: bool) -> bool {
+/// Group caption in faint small text. With `fold = Some((collapsed, marked))` it is a foldable
+/// category header with a chevron (and a dot when a folded group holds the current tool);
+/// returns `true` when clicked.
+fn caption(ui: &mut Ui<'_>, title: impl std::fmt::Display, fold: Option<(bool, bool)>) -> bool {
     let t = ui.theme();
-    let (_, resp) = ui
-        .row()
-        .w_fill()
-        .px(8)
-        .pt(10)
-        .pb(4)
-        .gap(6)
-        .items_center()
-        .children_with_response(|ui| {
-            ui.text(i18n::msg(cat.label_id()))
-                .text_sm()
-                .muted()
-                .font_bold()
-                .w_fill()
-                .truncate();
-            if collapsed && holds_active {
-                ui.row()
-                    .size(6, 6)
-                    .rounded_full()
-                    .bg(t.accent)
-                    .children(|_| {});
-            }
-            let chevron = if collapsed {
-                IconName::ChevronRight
-            } else {
-                IconName::ChevronDown
-            };
-            ui.icon(chevron).size(12).text_color(t.muted_foreground);
-        });
-    if resp.hovered() {
+    let dim = theme::text_dim(&t);
+    let hover = theme::hover_bg(&t);
+    let foldable = fold.is_some();
+    let mut resp = None;
+    ui.column().w_fill().pt(8).children(|ui| {
+        let (_, r) = ui
+            .row()
+            .w_fill()
+            .h(24)
+            .px(8)
+            .gap(6)
+            .items_center()
+            .rounded(RADIUS_ROW)
+            .when(foldable, |r| r.hover(|s| s.bg(hover)))
+            .children_with_response(|ui| {
+                ui.text(title)
+                    .text_sm()
+                    .text_color(dim)
+                    .font_medium()
+                    .w_fill()
+                    .truncate();
+                if let Some((collapsed, marked)) = fold {
+                    if marked {
+                        ui.row()
+                            .size(6, 6)
+                            .rounded_full()
+                            .bg(t.accent)
+                            .children(|_| {});
+                    }
+                    let chevron = if collapsed {
+                        IconName::ChevronRight
+                    } else {
+                        IconName::ChevronDown
+                    };
+                    ui.icon(chevron).size(12).text_color(dim);
+                }
+            });
+        resp = Some(r);
+    });
+    let resp = resp.expect("caption row");
+    if foldable && resp.hovered() {
         ui.set_cursor(CursorIcon::Pointer);
     }
-    resp.clicked()
+    foldable && resp.clicked()
 }
 
 /// Declares a sidebar item through `draw`; when `shadowed` the item is drawn against a copy of
@@ -319,11 +185,7 @@ fn nav_item(
         draw(ui, page);
         return;
     }
-    let mut shadow = if *page == value {
-        Page::Settings
-    } else {
-        *page
-    };
+    let mut shadow = if *page == value { Page::Home } else { *page };
     let before = shadow;
     draw(ui, &mut shadow);
     if shadow != before {
@@ -331,47 +193,24 @@ fn nav_item(
     }
 }
 
-fn rail_divider(ui: &mut Ui<'_>) {
-    ui.row().w(24).py(3).children(|ui| {
-        ui.separator();
-    });
-}
-
-fn rail_icon_button(
-    ui: &mut Ui<'_>,
-    icon: IconName,
-    label: impl std::fmt::Display,
-    active: bool,
-) -> bool {
-    let tip = label.to_string();
-    let btn = ui
-        .button(&tip)
-        .icon(icon)
-        .icon_only()
-        .tooltip(&tip)
-        .when(!active, |b| b.ghost());
-    btn.clicked()
-}
-
-fn recent_expanded_trigger(ui: &mut Ui<'_>, count: usize) -> Response {
+fn recent_trigger(ui: &mut Ui<'_>, count: usize) -> Response {
     let t = ui.theme();
-    let hover_bg = t.muted;
+    let hover_bg = t.muted.alpha(0.5);
+    let dim = theme::text_dim(&t);
     let (_, resp) = ui
         .container(Style::item(&t, 0.0))
         .items_center()
         .hover(|s| s.bg(hover_bg))
-        .active(|s| s.bg(t.secondary))
+        .active(|s| s.bg(t.muted))
         .children_with_response(|ui| {
             ui.icon(IconName::History)
                 .size(t.font_size + 2.0)
                 .text_color(t.muted_foreground);
             ui.text(t!("app-recent")).w_fill().truncate();
             if count > 0 {
-                ui.text(format_args!("{count}")).text_sm().muted();
+                ui.text(format_args!("{count}")).text_sm().text_color(dim);
             }
-            ui.icon(IconName::ChevronRight)
-                .size(13)
-                .text_color(t.muted_foreground);
+            ui.icon(IconName::ChevronRight).size(12).text_color(dim);
         });
     if resp.hovered() {
         ui.set_cursor(CursorIcon::Pointer);

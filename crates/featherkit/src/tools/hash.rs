@@ -212,13 +212,13 @@ impl Tool for HashTool {
                 }
             }
             SourceTab::File => {
+                let panel_bg = crate::theme::group_bg(&ui.theme());
                 ui.column()
                     .w_fill()
                     .p(16)
                     .gap(10)
-                    .bg_surface()
-                    .bordered()
-                    .rounded_lg()
+                    .bg(panel_bg)
+                    .rounded(crate::theme::RADIUS_PANEL)
                     .children(|ui| {
                         ui.row().w_fill().items_center().gap(12).children(|ui| {
                             if ui

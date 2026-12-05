@@ -244,13 +244,13 @@ impl Tool for JsonFormatterTool {
                                 ui.alert(t!("json-tree-truncated", limit = MAX_TREE_NODES))
                                     .warning();
                             }
+                            let panel_bg = crate::theme::group_bg(&ui.theme());
                             ui.scroll()
                                 .w_fill()
                                 .h(tree_h)
                                 .p(8)
-                                .bg_surface()
-                                .bordered()
-                                .rounded_lg()
+                                .bg(panel_bg)
+                                .rounded(crate::theme::RADIUS_PANEL)
                                 .children(|ui| {
                                     ui.tree(selected).children(|tree_ui| {
                                         render_tree_node(tree_ui, root, 0);
@@ -259,13 +259,13 @@ impl Tool for JsonFormatterTool {
                         } else if let Some(err) = error {
                             ui.alert(err).title(t!("common-error")).danger();
                         } else {
+                            let panel_bg = crate::theme::group_bg(&ui.theme());
                             ui.column()
                                 .w_fill()
                                 .h(tree_h)
                                 .center()
-                                .bg_surface()
-                                .bordered()
-                                .rounded_lg()
+                                .bg(panel_bg)
+                                .rounded(crate::theme::RADIUS_PANEL)
                                 .children(|ui| {
                                     ui.empty(t!("json-tree-empty")).icon(IconName::Braces);
                                 });

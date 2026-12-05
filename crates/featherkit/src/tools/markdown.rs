@@ -187,14 +187,14 @@ impl Tool for MarkdownTool {
         let draw_preview = |ui: &mut Ui<'_>, blocks: &[MdBlock], preview_h: f32| {
             ui.column().w_fill().gap(6).children(|ui| {
                 w::panel_header(ui, t!("md-preview"), |_| {}, |_| {});
+                let panel_bg = crate::theme::group_bg(&ui.theme());
                 ui.scroll()
                     .w_fill()
                     .h(preview_h)
                     .p(16)
                     .gap(12)
-                    .bg_surface()
-                    .bordered()
-                    .rounded_lg()
+                    .bg(panel_bg)
+                    .rounded(crate::theme::RADIUS_PANEL)
                     .children(|ui| {
                         if blocks.is_empty() {
                             ui.column().w_fill().py(40).center().children(|ui| {

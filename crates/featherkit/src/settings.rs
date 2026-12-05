@@ -7,17 +7,17 @@ use cpui::Appearance;
 use serde::{Deserialize, Serialize};
 
 use crate::registry::{Category, ToolId};
-use crate::theme::AccentPreset;
+use crate::theme::{DEFAULT_FONT_SIZE, DarkTheme, LightTheme};
 
 /// Maximum number of recently used tools retained.
 pub const MAX_RECENT_TOOLS: usize = 6;
+/// Maximum number of tool tabs kept open; opening another closes the oldest one.
+pub const MAX_OPEN_TABS: usize = 12;
 /// Default sidebar width in logical pixels.
-pub const DEFAULT_SIDEBAR_WIDTH: f32 = 248.0;
-/// Collapsed icon-only sidebar width in logical pixels.
-pub const SIDEBAR_COLLAPSED_WIDTH: f32 = 56.0;
+pub const DEFAULT_SIDEBAR_WIDTH: f32 = 260.0;
 /// Allowed sidebar width bounds.
-pub const SIDEBAR_MIN_WIDTH: f32 = 208.0;
-pub const SIDEBAR_MAX_WIDTH: f32 = 320.0;
+pub const SIDEBAR_MIN_WIDTH: f32 = 220.0;
+pub const SIDEBAR_MAX_WIDTH: f32 = 360.0;
 
 /// User theme appearance preference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -47,8 +47,10 @@ pub struct Settings {
     pub language: Option<String>,
     /// System / Light / Dark appearance.
     pub appearance: AppearancePref,
-    /// Brand accent preset.
-    pub accent: AccentPreset,
+    /// Theme used in light appearance.
+    pub light_theme: LightTheme,
+    /// Theme used in dark appearance.
+    pub dark_theme: DarkTheme,
     /// Base body font size (12.0..=18.0).
     pub font_size: f32,
     /// Compact control density.
@@ -71,8 +73,11 @@ pub struct Settings {
     pub recent: Vec<ToolId>,
     /// Saved sidebar width (expanded mode).
     pub sidebar_width: f32,
-    /// Whether the sidebar is collapsed to icon-only rail mode.
+    /// Whether the sidebar is hidden.
     pub sidebar_collapsed: bool,
+    /// Tool tabs open in the content card, in display order.
+    #[serde(with = "tolerant_tool_vec")]
+    pub open_tabs: Vec<ToolId>,
     /// Last opened tool (restored on launch).
     #[serde(with = "tolerant_tool_opt")]
     pub last_page: Option<ToolId>,
@@ -91,8 +96,9 @@ impl Default for Settings {
         Self {
             language: None,
             appearance: AppearancePref::System,
-            accent: AccentPreset::Blue,
-            font_size: 14.0,
+            light_theme: LightTheme::Daylight,
+            dark_theme: DarkTheme::Night,
+            font_size: DEFAULT_FONT_SIZE,
             compact: false,
             smart_detect: true,
             detect_on_startup: true,
@@ -103,6 +109,7 @@ impl Default for Settings {
             recent: Vec::new(),
             sidebar_width: DEFAULT_SIDEBAR_WIDTH,
             sidebar_collapsed: false,
+            open_tabs: Vec::new(),
             last_page: None,
             welcome_shown: false,
             collapsed_categories: Vec::new(),
@@ -172,7 +179,14 @@ impl Settings {
             .clamp(SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH);
         dedup_in_place(&mut self.favorites);
         dedup_in_place(&mut self.recent);
+        dedup_in_place(&mut self.open_tabs);
         self.recent.truncate(MAX_RECENT_TOOLS);
+        self.open_tabs.truncate(MAX_OPEN_TABS);
+        if let Some(id) = self.last_page
+            && !self.open_tabs.contains(&id)
+        {
+            self.open_tab(id);
+        }
     }
 
     /// Returns whether the sidebar group for `cat` is folded.
@@ -206,6 +220,29 @@ impl Settings {
             self.favorites.push(id);
             true
         }
+    }
+
+    /// Opens a tab for `id` after the existing ones (no-op when already open). When more than
+    /// [`MAX_OPEN_TABS`] tabs are open, the oldest one is closed.
+    pub fn open_tab(&mut self, id: ToolId) {
+        if self.open_tabs.contains(&id) {
+            return;
+        }
+        self.open_tabs.push(id);
+        if self.open_tabs.len() > MAX_OPEN_TABS {
+            self.open_tabs.remove(0);
+        }
+    }
+
+    /// Closes the tab for `id` and returns the tab that should become current if `id` was the
+    /// current one: its right neighbor, else its left neighbor, else `None`.
+    pub fn close_tab(&mut self, id: ToolId) -> Option<ToolId> {
+        let pos = self.open_tabs.iter().position(|&t| t == id)?;
+        self.open_tabs.remove(pos);
+        self.open_tabs
+            .get(pos)
+            .or_else(|| pos.checked_sub(1).and_then(|p| self.open_tabs.get(p)))
+            .copied()
     }
 
     /// Moves `id` to the front of `recent`, keeping at most [`MAX_RECENT_TOOLS`].
@@ -290,6 +327,47 @@ mod tests {
     }
 
     #[test]
+    fn legacy_accent_field_is_ignored() {
+        let raw = r#"
+            accent = "violet"
+            light_theme = "paper"
+            dark_theme = "unknown"
+        "#;
+        let s: Settings = toml::from_str(raw).unwrap();
+        assert_eq!(s.light_theme, LightTheme::Paper);
+        assert_eq!(s.dark_theme, DarkTheme::Night);
+    }
+
+    #[test]
+    fn tabs_open_close_and_cap() {
+        let mut s = Settings::default();
+        s.open_tab(ToolId::Jwt);
+        s.open_tab(ToolId::Hash);
+        s.open_tab(ToolId::Jwt);
+        assert_eq!(s.open_tabs, vec![ToolId::Jwt, ToolId::Hash]);
+        s.open_tab(ToolId::Uuid);
+        assert_eq!(s.close_tab(ToolId::Hash), Some(ToolId::Uuid));
+        assert_eq!(s.close_tab(ToolId::Uuid), Some(ToolId::Jwt));
+        assert_eq!(s.close_tab(ToolId::Jwt), None);
+        assert_eq!(s.close_tab(ToolId::Jwt), None);
+        for meta in crate::registry::TOOLS {
+            s.open_tab(meta.id);
+        }
+        assert_eq!(s.open_tabs.len(), MAX_OPEN_TABS);
+        assert_eq!(
+            s.open_tabs.last(),
+            crate::registry::TOOLS.last().map(|m| &m.id)
+        );
+    }
+
+    #[test]
+    fn last_page_is_restored_as_a_tab() {
+        let mut s: Settings = toml::from_str("last_page = \"jwt\"").unwrap();
+        s.sanitize();
+        assert_eq!(s.open_tabs, vec![ToolId::Jwt]);
+    }
+
+    #[test]
     fn recent_and_favorites_behavior() {
         let mut s = Settings::default();
         assert!(s.toggle_favorite(ToolId::Jwt));
@@ -313,9 +391,11 @@ mod tests {
     }
 
     #[test]
-    fn defaults_match_blue_frameless_expanded_spec() {
+    fn defaults_match_winc_themes_frameless_expanded_spec() {
         let s = Settings::default();
-        assert_eq!(s.accent, AccentPreset::Blue);
+        assert_eq!(s.light_theme, LightTheme::Daylight);
+        assert_eq!(s.dark_theme, DarkTheme::Night);
+        assert_eq!(s.font_size, DEFAULT_FONT_SIZE);
         assert!(!s.use_system_titlebar);
         assert!(!s.sidebar_collapsed);
         assert!(!s.welcome_shown);

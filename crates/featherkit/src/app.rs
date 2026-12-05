@@ -1,28 +1,37 @@
 //! Top-level FeatherKit `cpui::App` implementation.
+//!
+//! The window follows Winc's island layout: the frame color fills the window, the title bar and
+//! the status bar sit on it, and the sidebar and the content area are two rounded cards floating
+//! between them. Settings and Quick Search open as modal cards over the window.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use cpui::{App, Appearance, IconName, Place, Ui, t};
+use cpui::{App, Appearance, CursorIcon, FileDialog, IconName, Place, Ui, t};
 
 use crate::actions::Command;
-use crate::i18n;
 use crate::registry::{ToolId, meta};
-use crate::settings::{SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, Settings};
+use crate::settings::{DEFAULT_SIDEBAR_WIDTH, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, Settings};
 use crate::shell::{
-    dialogs, header, home, settings_page, sidebar, titlebar, update_dialog, welcome, window_chrome,
+    dialogs, header, home, settings_page, sidebar, status_bar, tabs, titlebar, update_dialog,
+    welcome, window_chrome,
 };
-use crate::theme;
+use crate::theme::{self, ISLAND_GAP, RADIUS_CARD};
 use crate::tools::{self, Tool, ToolCx};
 use crate::updater::{self, ApplyOutcome, UpdateEvent, UpdateManager};
 use crate::widgets;
 
-/// Vertical padding of the scrollable tool body.
-const BODY_PAD_Y: f32 = 20.0;
+/// Padding of the scrollable tool body.
+const BODY_PAD_X: f32 = 24.0;
+const BODY_PAD_TOP: f32 = 8.0;
+const BODY_PAD_BOTTOM: f32 = 20.0;
 
 /// Minimum dwell time before a casually browsed sidebar tool is recorded into Recent Tools.
 const RECENT_DWELL: Duration = Duration::from_secs(3);
+
+/// File dialog key of the start page's "Open File…".
+const OPEN_FILE_DIALOG: (&str, &str) = ("home", "open-file");
 
 /// Active navigation destination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -30,7 +39,6 @@ pub enum Page {
     #[default]
     Home,
     Tool(ToolId),
-    Settings,
 }
 
 /// Root FeatherKit application state.
@@ -42,6 +50,8 @@ pub struct FeatherKit {
     page: Page,
     tools: HashMap<ToolId, Box<dyn Tool>>,
     quick_search: dialogs::QuickSearchState,
+    settings_open: bool,
+    settings_view: settings_page::SettingsView,
     sidebar_w: f32,
     detect: home::DetectState,
     pending_nav: Option<(ToolId, String)>,
@@ -61,36 +71,31 @@ impl FeatherKit {
     pub fn new() -> Self {
         let (settings, settings_path) = Settings::load_default();
         let initial_page = settings.last_page.map_or(Page::Home, Page::Tool);
+        Self::with_settings(settings, settings_path, false, initial_page)
+    }
+
+    /// Creates an in-memory instance for automated offscreen tests (no disk I/O or OS hooks).
+    pub fn for_test() -> Self {
+        Self::with_settings(Settings::for_test(), None, true, Page::Home)
+    }
+
+    fn with_settings(
+        settings: Settings,
+        settings_path: Option<PathBuf>,
+        headless: bool,
+        page: Page,
+    ) -> Self {
         let sidebar_w = settings.sidebar_width;
         Self {
             settings,
             settings_path,
             settings_dirty: false,
-            headless: false,
-            page: initial_page,
+            headless,
+            page,
             tools: HashMap::new(),
             quick_search: dialogs::QuickSearchState::default(),
-            sidebar_w,
-            detect: home::DetectState::default(),
-            pending_nav: None,
-            pending_recent: None,
-            updater: UpdateManager::default(),
-            first_frame: true,
-        }
-    }
-
-    /// Creates an in-memory instance for automated offscreen tests (no disk I/O or OS hooks).
-    pub fn for_test() -> Self {
-        let settings = Settings::for_test();
-        let sidebar_w = settings.sidebar_width;
-        Self {
-            settings,
-            settings_path: None,
-            settings_dirty: false,
-            headless: true,
-            page: Page::Home,
-            tools: HashMap::new(),
-            quick_search: dialogs::QuickSearchState::default(),
+            settings_open: false,
+            settings_view: settings_page::SettingsView::default(),
             sidebar_w,
             detect: home::DetectState::default(),
             pending_nav: None,
@@ -125,14 +130,51 @@ impl FeatherKit {
     pub fn set_page(&mut self, page: Page) {
         self.page = page;
         self.pending_recent = None;
-        if let Page::Tool(id) = page {
-            self.settings.push_recent(id);
-            self.settings.last_page = Some(id);
-            self.settings_dirty = true;
-        } else if page == Page::Home {
-            self.settings.last_page = None;
-            self.settings_dirty = true;
+        match page {
+            Page::Tool(id) => {
+                self.settings.push_recent(id);
+                self.settings.open_tab(id);
+                self.settings.last_page = Some(id);
+            }
+            Page::Home => self.settings.last_page = None,
         }
+        self.settings_dirty = true;
+    }
+
+    /// Shows or hides the Settings panel (used by tests and shortcuts).
+    pub fn set_settings_open(&mut self, open: bool) {
+        self.settings_open = open;
+    }
+
+    /// Selects a page of the Settings panel by index (used by screenshot tests).
+    #[doc(hidden)]
+    pub fn set_settings_section_for_test(&mut self, index: usize) {
+        self.settings_view.section = settings_page::Section::from_index(index);
+    }
+
+    /// Opens the Quick Search palette (used by tests and shortcuts).
+    pub fn open_quick_search(&mut self) {
+        self.quick_search.open();
+    }
+
+    /// Returns the current page.
+    pub fn page(&self) -> Page {
+        self.page
+    }
+
+    /// Whether the Settings panel is open.
+    pub fn is_settings_open(&self) -> bool {
+        self.settings_open
+    }
+
+    /// Whether the Quick Search palette is open.
+    pub fn is_quick_search_open(&self) -> bool {
+        self.quick_search.open
+    }
+
+    /// Sidebar width in logical pixels.
+    pub fn sidebar_width(&self) -> f32 {
+        self.sidebar_w
     }
 
     /// Injects a clipboard detection payload directly (used in tests and manual checks).
@@ -218,19 +260,62 @@ impl FeatherKit {
         }
     }
 
-    /// Opens a tool via an explicit intent (quick search, home card, smart detect, file drop,
+    /// Opens a tool via an explicit intent (quick search, start page, smart detect, file drop,
     /// cross-tool jump) and records it immediately in Recent Tools.
     fn open_tool(&mut self, id: ToolId, payload: Option<&str>) {
         self.flush_pending_recent_if_dwelled();
         self.page = Page::Tool(id);
         self.pending_recent = None;
         self.settings.push_recent(id);
+        self.settings.open_tab(id);
         self.settings.last_page = Some(id);
         self.settings_dirty = true;
         let tool = self.get_or_create_tool(id);
         if let Some(text) = payload {
             tool.receive(text);
         }
+    }
+
+    /// Closes the tab of `id`, dropping the tool's state; the current page moves to the
+    /// neighboring tab (or Home) when `id` was current.
+    fn close_tab(&mut self, id: ToolId) {
+        let next = self.settings.close_tab(id);
+        self.tools.remove(&id);
+        if self.page == Page::Tool(id) {
+            self.flush_pending_recent_if_dwelled();
+            self.pending_recent = None;
+            self.page = next.map_or(Page::Home, Page::Tool);
+            self.settings.last_page = next;
+        }
+        self.settings_dirty = true;
+    }
+
+    /// Keeps only the current tab open (or none on Home).
+    fn close_other_tabs(&mut self) {
+        let keep = match self.page {
+            Page::Tool(id) => vec![id],
+            Page::Home => Vec::new(),
+        };
+        self.tools.retain(|id, _| keep.contains(id));
+        self.settings.open_tabs = keep;
+        self.settings_dirty = true;
+    }
+
+    /// Moves to the next (`step = 1`) or previous (`step = -1`) tab, wrapping through Home.
+    fn cycle_tab(&mut self, step: isize) {
+        let mut pages = vec![Page::Home];
+        pages.extend(self.settings.open_tabs.iter().map(|&id| Page::Tool(id)));
+        let at = pages.iter().position(|&p| p == self.page).unwrap_or(0) as isize;
+        let len = pages.len() as isize;
+        let next = pages[((at + step).rem_euclid(len)) as usize];
+        self.flush_pending_recent_if_dwelled();
+        self.pending_recent = None;
+        self.page = next;
+        self.settings.last_page = match next {
+            Page::Tool(id) => Some(id),
+            Page::Home => None,
+        };
+        self.settings_dirty = true;
     }
 
     fn route_dropped_files(&mut self, ui: &mut Ui<'_>, dropped: &[PathBuf]) {
@@ -251,9 +336,14 @@ impl FeatherKit {
             }
             return;
         }
+        self.route_files_by_type(ui, dropped);
+    }
 
-        // Home or Settings: route based on the first file's extension
-        let first = &dropped[0];
+    /// Opens files in the tool that matches the first file's extension.
+    fn route_files_by_type(&mut self, ui: &mut Ui<'_>, files: &[PathBuf]) {
+        let Some(first) = files.first() else {
+            return;
+        };
         let ext = first
             .extension()
             .and_then(|s| s.to_str())
@@ -264,7 +354,7 @@ impl FeatherKit {
             "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "ico" => {
                 self.open_tool(ToolId::Base64Image, None);
                 self.get_or_create_tool(ToolId::Base64Image)
-                    .files_dropped(dropped);
+                    .files_dropped(files);
             }
             "json" => self.open_text_file_in(ui, first, ToolId::JsonFormatter),
             "yaml" | "yml" => self.open_text_file_in(ui, first, ToolId::JsonYaml),
@@ -273,7 +363,7 @@ impl FeatherKit {
             "md" | "markdown" => self.open_text_file_in(ui, first, ToolId::Markdown),
             _ => {
                 self.open_tool(ToolId::Hash, None);
-                self.get_or_create_tool(ToolId::Hash).files_dropped(dropped);
+                self.get_or_create_tool(ToolId::Hash).files_dropped(files);
             }
         }
     }
@@ -299,31 +389,38 @@ impl FeatherKit {
         }
     }
 
+    fn toggle_pin(&mut self, ui: &mut Ui<'_>) {
+        self.settings.always_on_top = !self.settings.always_on_top;
+        ui.set_always_on_top(self.settings.always_on_top);
+        self.settings_dirty = true;
+    }
+
+    /// Draws the content card: the tab bar, then the start page or the current tool.
     fn show_content(
         &mut self,
         ui: &mut Ui<'_>,
-        show_header_pin: bool,
         home_events: &mut home::HomeEvents,
         header_events: &mut header::HeaderEvents,
-        settings_events: &mut settings_page::SettingsEvents,
+        tab_events: &mut tabs::TabEvents,
         tool_interacted: &mut bool,
     ) {
+        *tab_events = tabs::show(ui, self.page, &self.settings.open_tabs, |_| {});
         match self.page {
             Page::Home => {
                 *home_events = home::show(ui, &self.settings, &self.detect);
             }
-            Page::Settings => {
-                *settings_events = settings_page::show(ui, &mut self.settings, &self.updater);
-            }
             Page::Tool(id) => {
                 let info = meta(id);
                 let is_fav = self.settings.is_favorite(id);
-                let pinned = self.settings.always_on_top;
-
-                ui.column().fill().children(|ui| {
-                    *header_events = header::tool_header(ui, info, is_fav, pinned, show_header_pin);
-                    let (content, body_resp) = ui.column().fill().children_with_response(|ui| {
-                        ui.scroll().fill().px(24).py(BODY_PAD_Y).children(|ui| {
+                let (content, body_resp) = ui.column().fill().children_with_response(|ui| {
+                    ui.scroll()
+                        .fill()
+                        .px(BODY_PAD_X)
+                        .pt(BODY_PAD_TOP)
+                        .pb(BODY_PAD_BOTTOM)
+                        .gap(18)
+                        .children(|ui| {
+                            *header_events = header::tool_header(ui, info, is_fav);
                             let settings_ref = &self.settings;
                             let nav_slot = &mut self.pending_nav;
                             let tool = self.tools.entry(id).or_insert_with(|| tools::create(id));
@@ -339,14 +436,40 @@ impl FeatherKit {
                                 });
                             content
                         })
-                    });
-                    widgets::set_viewport(content.rect().y, body_resp.rect().h - 2.0 * BODY_PAD_Y);
-                    if body_resp.pressed() || body_resp.clicked() {
-                        *tool_interacted = true;
-                    }
                 });
+                let body = body_resp.rect();
+                let top = content.rect().y;
+                widgets::set_viewport(top, body.y + body.h - BODY_PAD_BOTTOM - top);
+                if body_resp.pressed() || body_resp.clicked() {
+                    *tool_interacted = true;
+                }
             }
         }
+    }
+}
+
+/// The draggable gap between the sidebar and content cards; updates `width` while dragged and
+/// resets it on double-click.
+fn splitter(ui: &mut Ui<'_>, width: &mut f32, enabled: bool) {
+    let (_, resp) = ui
+        .row()
+        .w(ISLAND_GAP)
+        .h_fill()
+        .children_with_response(|_| {});
+    if !enabled {
+        return;
+    }
+    if resp.hovered() || resp.pressed() {
+        ui.set_cursor(CursorIcon::ResizeHorizontal);
+    }
+    if resp.double_clicked() {
+        *width = DEFAULT_SIDEBAR_WIDTH;
+    } else if resp.pressed()
+        && let Some((x, _)) = ui.pointer()
+    {
+        *width = (x - 1.5 * ISLAND_GAP)
+            .round()
+            .clamp(SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH);
     }
 }
 
@@ -392,26 +515,32 @@ impl App for FeatherKit {
         // Global shortcuts (disabled while onboarding is open)
         if !onboarding {
             if ui.action(Command::FocusSearch) {
-                self.quick_search.reset();
-                ui.open_dialog(dialogs::QUICK_SEARCH_DIALOG);
+                self.quick_search.open();
             }
             if ui.action(Command::OpenSettings) {
-                self.flush_pending_recent_if_dwelled();
-                self.pending_recent = None;
-                self.page = Page::Settings;
+                self.settings_open = !self.settings_open;
             }
             if ui.action(Command::GoHome) {
                 self.flush_pending_recent_if_dwelled();
                 self.set_page(Page::Home);
             }
             if ui.action(Command::ToggleOnTop) {
-                self.settings.always_on_top = !self.settings.always_on_top;
-                ui.set_always_on_top(self.settings.always_on_top);
-                self.settings_dirty = true;
+                self.toggle_pin(ui);
             }
             if ui.action(Command::ToggleSidebar) {
                 self.settings.sidebar_collapsed = !self.settings.sidebar_collapsed;
                 self.settings_dirty = true;
+            }
+            if ui.action(Command::CloseTab)
+                && let Page::Tool(id) = self.page
+            {
+                self.close_tab(id);
+            }
+            if ui.action(Command::NextTab) {
+                self.cycle_tab(1);
+            }
+            if ui.action(Command::PrevTab) {
+                self.cycle_tab(-1);
             }
             if ui.action(Command::CopyOutput)
                 && let Page::Tool(id) = self.page
@@ -438,101 +567,127 @@ impl App for FeatherKit {
         let mut sidebar_events = sidebar::SidebarEvents::default();
         let mut home_events = home::HomeEvents::default();
         let mut header_events = header::HeaderEvents::default();
-        let mut settings_events = settings_page::SettingsEvents::default();
+        let mut tab_events = tabs::TabEvents::default();
+        let mut status_events = status_bar::StatusEvents::default();
         let mut tool_interacted = false;
 
-        let subtitle = if onboarding {
-            None
-        } else {
-            match self.page {
-                Page::Home => None,
-                Page::Settings => Some(t!("app-settings").to_string()),
-                Page::Tool(id) => Some(i18n::msg(meta(id).name_id).to_string()),
-            }
-        };
+        let t = ui.theme();
+        let collapsed = self.settings.sidebar_collapsed;
+        let shown = ui.animate("sidebar-shown", if collapsed { 0.0 } else { 1.0 });
 
-        let border_color = ui.theme().border;
-
-        ui.column().fill().children(|ui| {
+        ui.column().fill().bg(t.background).children(|ui| {
             if use_custom_titlebar {
-                titlebar_events = titlebar::show(
-                    ui,
-                    self.settings.sidebar_collapsed,
-                    self.settings.always_on_top,
-                    onboarding,
-                    subtitle,
-                );
+                titlebar_events = titlebar::show(ui, collapsed, onboarding);
             }
 
-            if onboarding {
-                welcome_events = welcome::show(ui, &mut self.settings);
-                return;
-            }
+            ui.row()
+                .fill()
+                .px(ISLAND_GAP)
+                .when(!use_custom_titlebar, |r| r.pt(ISLAND_GAP))
+                .when(onboarding, |r| r.pb(ISLAND_GAP))
+                .items_stretch()
+                .children(|ui| {
+                    if onboarding {
+                        ui.column()
+                            .fill()
+                            .bg_surface()
+                            .rounded(RADIUS_CARD)
+                            .overflow_hidden()
+                            .children(|ui| {
+                                welcome_events = welcome::show(ui, &mut self.settings);
+                            });
+                        return;
+                    }
 
-            let show_brand_header = !use_custom_titlebar;
-            let show_header_pin = !use_custom_titlebar;
-            let has_update = self
-                .updater
-                .badge_version(self.settings.skipped_version.as_deref())
-                .is_some();
+                    if shown > 0.0 {
+                        // Like Winc, the sidebar yields to the content on narrow windows.
+                        let room = (ui.window_size().0 - 2.0 * ISLAND_GAP - 520.0).round();
+                        let full = self.sidebar_w.min(room).max(SIDEBAR_MIN_WIDTH);
+                        let visible = (full * shown).round();
+                        ui.row()
+                            .w(visible)
+                            .h_fill()
+                            .overflow_hidden()
+                            .justify_end()
+                            .children(|ui| {
+                                ui.column()
+                                    .w(full)
+                                    .h_fill()
+                                    .bg_surface()
+                                    .rounded(RADIUS_CARD)
+                                    .opacity(shown)
+                                    .children(|ui| {
+                                        sidebar_events = sidebar::show(
+                                            ui,
+                                            &mut self.page,
+                                            &self.settings,
+                                            !use_custom_titlebar,
+                                        );
+                                    });
+                            });
+                        let mut w = self.sidebar_w;
+                        splitter(ui, &mut w, shown >= 1.0);
+                        self.sidebar_w = w;
+                    }
 
-            if self.settings.sidebar_collapsed {
-                ui.row().fill().children(|ui| {
-                    sidebar_events = sidebar::show(
-                        ui,
-                        &mut self.page,
-                        &self.settings,
-                        show_brand_header,
-                        has_update,
-                    );
-                    ui.column().w(1).h_fill().bg(border_color).children(|_| {});
-                    ui.column().fill().children(|ui| {
-                        self.show_content(
-                            ui,
-                            show_header_pin,
-                            &mut home_events,
-                            &mut header_events,
-                            &mut settings_events,
-                            &mut tool_interacted,
-                        );
-                    });
+                    ui.column()
+                        .fill()
+                        .bg_surface()
+                        .rounded(RADIUS_CARD)
+                        .overflow_hidden()
+                        .children(|ui| {
+                            if collapsed && !use_custom_titlebar {
+                                ui.row().w_fill().px(8).pt(8).children(|ui| {
+                                    ui.button(t!("app-sidebar-expand"))
+                                        .ghost()
+                                        .small()
+                                        .icon(IconName::SidebarCollapsed)
+                                        .icon_only()
+                                        .tooltip(t!("app-sidebar-expand"))
+                                        .action(Command::ToggleSidebar);
+                                });
+                            }
+                            self.show_content(
+                                ui,
+                                &mut home_events,
+                                &mut header_events,
+                                &mut tab_events,
+                                &mut tool_interacted,
+                            );
+                        });
                 });
-            } else {
-                let mut sidebar_w = self.sidebar_w;
-                ui.resizable(&mut sidebar_w)
-                    .min(SIDEBAR_MIN_WIDTH)
-                    .max(SIDEBAR_MAX_WIDTH)
-                    .first(|ui| {
-                        sidebar_events = sidebar::show(
-                            ui,
-                            &mut self.page,
-                            &self.settings,
-                            show_brand_header,
-                            has_update,
-                        );
-                    })
-                    .second(|ui| {
-                        self.show_content(
-                            ui,
-                            show_header_pin,
-                            &mut home_events,
-                            &mut header_events,
-                            &mut settings_events,
-                            &mut tool_interacted,
-                        );
-                    });
-                self.sidebar_w = sidebar_w;
+
+            if !onboarding {
+                let output = match self.page {
+                    Page::Tool(id) => self.tools.get(&id).and_then(|tool| tool.output_text()),
+                    Page::Home => None,
+                };
+                let info = status_bar::StatusInfo {
+                    page: self.page,
+                    output,
+                    update: self
+                        .updater
+                        .badge_version(self.settings.skipped_version.as_deref()),
+                    pinned: self.settings.always_on_top,
+                    appearance: self.settings.appearance,
+                };
+                status_events = status_bar::show(ui, &info);
             }
         });
 
-        // Apply title bar events
-        if titlebar_events.toggle_pin {
-            self.settings.always_on_top = !self.settings.always_on_top;
-            ui.set_always_on_top(self.settings.always_on_top);
+        // Status bar events
+        if status_events.toggle_pin {
+            self.toggle_pin(ui);
+        }
+        if let Some(pref) = status_events.appearance {
+            self.settings.appearance = pref;
             self.settings_dirty = true;
         }
+        if status_events.open_update {
+            ui.open_dialog(update_dialog::UPDATE_DIALOG);
+        }
 
-        // Apply onboarding welcome screen events
+        // Apply onboarding setup events
         if welcome_events.settings_changed {
             self.settings_dirty = true;
         }
@@ -553,6 +708,7 @@ impl App for FeatherKit {
             match self.page {
                 Page::Tool(id) => {
                     self.pending_recent = Some((id, Instant::now()));
+                    self.settings.open_tab(id);
                     self.settings.last_page = Some(id);
                     self.settings_dirty = true;
                 }
@@ -560,9 +716,6 @@ impl App for FeatherKit {
                     self.pending_recent = None;
                     self.settings.last_page = None;
                     self.settings_dirty = true;
-                }
-                Page::Settings => {
-                    self.pending_recent = None;
                 }
             }
         } else if let Page::Tool(id) = self.page {
@@ -576,6 +729,33 @@ impl App for FeatherKit {
             }
         }
 
+        // Tab bar events
+        if let Some(id) = tab_events.close {
+            self.close_tab(id);
+        } else if let Some(page) = tab_events.activate
+            && page != self.page
+        {
+            self.flush_pending_recent_if_dwelled();
+            self.pending_recent = None;
+            self.page = page;
+            self.settings.last_page = match page {
+                Page::Tool(id) => Some(id),
+                Page::Home => None,
+            };
+            self.settings_dirty = true;
+        }
+        if tab_events.close_others {
+            self.close_other_tabs();
+        }
+        if tab_events.close_all {
+            self.settings.open_tabs.clear();
+            self.tools.clear();
+            self.pending_recent = None;
+            self.page = Page::Home;
+            self.settings.last_page = None;
+            self.settings_dirty = true;
+        }
+
         // Sidebar Recent dropdown events
         if let Some(id) = sidebar_events.open_recent {
             self.open_tool(id, None);
@@ -584,27 +764,22 @@ impl App for FeatherKit {
             self.settings.toggle_category(cat);
             self.settings_dirty = true;
         }
-        if sidebar_events.clear_recent {
+        if sidebar_events.clear_recent || home_events.clear_recent {
             self.settings.recent.clear();
             self.pending_recent = None;
             self.settings_dirty = true;
             ui.toast(t!("settings-clear-recent-done")).success();
         }
 
-        // Header button events
-        if let Page::Tool(id) = self.page {
-            if header_events.toggle_favorite {
-                self.settings.toggle_favorite(id);
-                self.settings_dirty = true;
-            }
-            if header_events.toggle_pin {
-                self.settings.always_on_top = !self.settings.always_on_top;
-                ui.set_always_on_top(self.settings.always_on_top);
-                self.settings_dirty = true;
-            }
+        // Tool heading events
+        if let Page::Tool(id) = self.page
+            && header_events.toggle_favorite
+        {
+            self.settings.toggle_favorite(id);
+            self.settings_dirty = true;
         }
 
-        // Home events
+        // Start page events
         if let Some(id) = home_events.open_tool {
             self.open_tool(id, None);
         }
@@ -614,33 +789,23 @@ impl App for FeatherKit {
         if home_events.dismiss_detect {
             self.detect.dismissed = true;
         }
-        if titlebar_events.open_search || sidebar_events.open_search {
-            self.quick_search.reset();
-            ui.open_dialog(dialogs::QUICK_SEARCH_DIALOG);
+        if titlebar_events.open_search || sidebar_events.open_search || home_events.open_search {
+            self.quick_search.open();
+        }
+        if home_events.open_settings {
+            self.settings_open = true;
         }
         if home_events.check_clipboard {
             self.run_clipboard_detection(ui, true);
         }
-
-        // Settings events
-        if settings_events.changed {
-            self.settings_dirty = true;
+        if home_events.open_file {
+            ui.show_file_dialog(OPEN_FILE_DIALOG, FileDialog::open_file());
         }
-        if settings_events.chrome_changed && !self.headless {
-            window_chrome::set_borderless(!self.settings.use_system_titlebar);
-        }
-        if settings_events.replay_welcome {
-            self.settings.welcome_shown = false;
-            self.settings_dirty = true;
-        }
-        if settings_events.check_updates {
-            self.updater.start_check(ui, true);
-        }
-        if settings_events.open_update_dialog {
-            ui.open_dialog(update_dialog::UPDATE_DIALOG);
-        }
-        if settings_events.apply_update {
-            self.apply_ready_update(ui);
+        if let Some(paths) = ui
+            .file_dialog_result(OPEN_FILE_DIALOG)
+            .map(<[PathBuf]>::to_vec)
+        {
+            self.route_files_by_type(ui, &paths);
         }
 
         // Cross-tool navigation requests
@@ -648,7 +813,38 @@ impl App for FeatherKit {
             self.open_tool(target_id, Some(&payload));
         }
 
-        // Quick search modal dialog
+        // Settings panel
+        if !onboarding {
+            let settings_events = settings_page::show(
+                ui,
+                &mut self.settings_open,
+                &mut self.settings_view,
+                &mut self.settings,
+                &self.updater,
+            );
+            if settings_events.changed {
+                self.settings_dirty = true;
+            }
+            if settings_events.chrome_changed && !self.headless {
+                window_chrome::set_borderless(!self.settings.use_system_titlebar);
+            }
+            if settings_events.replay_welcome {
+                self.settings_open = false;
+                self.settings.welcome_shown = false;
+                self.settings_dirty = true;
+            }
+            if settings_events.check_updates {
+                self.updater.start_check(ui, true);
+            }
+            if settings_events.open_update_dialog {
+                ui.open_dialog(update_dialog::UPDATE_DIALOG);
+            }
+            if settings_events.apply_update {
+                self.apply_ready_update(ui);
+            }
+        }
+
+        // Quick search palette
         if !onboarding
             && let Some(id) =
                 dialogs::quick_search_dialog(ui, &mut self.quick_search, &self.settings)
@@ -681,6 +877,7 @@ impl App for FeatherKit {
         // File drop hover overlay
         if ui.files_hovering() {
             let t = ui.theme();
+            let accent = theme::accent_line(&t);
             ui.overlay(Place::Fill)
                 .center()
                 .p(32)
@@ -691,10 +888,10 @@ impl App for FeatherKit {
                         .gap(12)
                         .center()
                         .bg_surface()
-                        .border(2, t.accent)
-                        .rounded_lg()
+                        .border(2, accent)
+                        .rounded(theme::RADIUS_PANEL)
                         .children(|ui| {
-                            ui.icon(IconName::Upload).size(32).text_color(t.accent);
+                            ui.icon(IconName::Upload).size(32).text_color(accent);
                             ui.heading(t!("app-drop-hint"));
                         });
                 });

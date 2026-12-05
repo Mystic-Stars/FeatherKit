@@ -11,6 +11,9 @@ cpui::actions! {
         CopyOutput = "copy-output",
         ToggleOnTop = "toggle-on-top",
         ToggleSidebar = "toggle-sidebar",
+        CloseTab = "close-tab",
+        NextTab = "next-tab",
+        PrevTab = "prev-tab",
     }
 }
 
@@ -23,4 +26,7 @@ pub fn default_keymap() -> Keymap {
         .bind("mod-shift-c", Command::CopyOutput)
         .bind("mod-shift-t", Command::ToggleOnTop)
         .bind("mod-b", Command::ToggleSidebar)
+        .bind("mod-w", Command::CloseTab)
+        .bind("ctrl-tab", Command::NextTab)
+        .bind("ctrl-shift-tab", Command::PrevTab)
 }

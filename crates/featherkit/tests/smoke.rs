@@ -36,10 +36,14 @@ fn render_all_pages(width: f32, height: f32, appearance: AppearancePref, collaps
         ctx.frame(&mut target, &mut app);
     }
 
-    // Settings (including system titlebar mode check and update states)
-    app.set_page(Page::Settings);
-    for _ in 0..3 {
-        ctx.frame(&mut target, &mut app);
+    // Settings panel: every page, then a search (including system titlebar mode check and
+    // update states)
+    app.set_settings_open(true);
+    for section in 0..6 {
+        app.set_settings_section_for_test(section);
+        for _ in 0..3 {
+            ctx.frame(&mut target, &mut app);
+        }
     }
     let sample_release = featherkit_core::update::ReleaseInfo {
         tag_name: "v0.2.0".into(),
@@ -73,8 +77,18 @@ fn render_all_pages(width: f32, height: f32, appearance: AppearancePref, collaps
         ctx.frame(&mut target, &mut app);
     }
     app.settings_mut().use_system_titlebar = false;
+    app.set_settings_open(false);
+    for _ in 0..12 {
+        ctx.frame(&mut target, &mut app);
+    }
 
-    // Every registered tool
+    // Quick search palette
+    app.open_quick_search();
+    for _ in 0..3 {
+        ctx.frame(&mut target, &mut app);
+    }
+
+    // Every registered tool (each opens a tab; the oldest tabs are closed past the cap)
     for meta in TOOLS {
         app.set_page(Page::Tool(meta.id));
         for _ in 0..3 {
@@ -135,8 +149,11 @@ fn capture_visual_audit_screenshots_if_requested() {
         ctx.set_themes(light, dark);
         ctx.set_appearance(Appearance::from(pref));
         ctx.set_keymap(actions::default_keymap());
-        for _ in 0..4 {
+        // Transitions advance by wall-clock time (at most 1/15 s per frame): pace the frames so
+        // fades and slides finish before the snapshot.
+        for _ in 0..10 {
             ctx.frame(&mut target, &mut app);
+            std::thread::sleep(std::time::Duration::from_millis(70));
         }
         save_snapshot(&target, &out_dir.join(name));
     };
@@ -209,7 +226,20 @@ fn capture_visual_audit_screenshots_if_requested() {
         "zh-CN",
         AppearancePref::Dark,
         &|app| {
-            app.set_page(Page::Settings);
+            app.open_tool_with_text(ToolId::Base64Text, "FeatherKit");
+            app.set_settings_open(true);
+        },
+    );
+
+    capture(
+        "04b_settings_appearance_light_zh.png",
+        1200.0,
+        780.0,
+        "zh-CN",
+        AppearancePref::Light,
+        &|app| {
+            app.set_settings_section_for_test(1);
+            app.set_settings_open(true);
         },
     );
 
@@ -264,9 +294,36 @@ fn capture_visual_audit_screenshots_if_requested() {
     );
 
     capture(
+        "10_quick_search_light_zh.png",
+        1200.0,
+        780.0,
+        "zh-CN",
+        AppearancePref::Light,
+        &|app| {
+            app.open_quick_search();
+        },
+    );
+
+    capture(
+        "11_tabs_dark_zh.png",
+        1200.0,
+        780.0,
+        "zh-CN",
+        AppearancePref::Dark,
+        &|app| {
+            app.open_tool_with_text(ToolId::Timestamp, "1700000000");
+            app.open_tool_with_text(ToolId::Hash, "FeatherKit");
+            app.open_tool_with_text(
+                ToolId::Jwt,
+                "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.sig",
+            );
+        },
+    );
+
+    capture(
         "09_settings_updates_light_zh.png",
         1200.0,
-        1520.0,
+        780.0,
         "zh-CN",
         AppearancePref::Light,
         &|app| {
@@ -293,7 +350,25 @@ fn capture_visual_audit_screenshots_if_requested() {
                 release: Box::new(release),
                 plan,
             });
-            app.set_page(Page::Settings);
+            app.set_settings_section_for_test(4);
+            app.set_settings_open(true);
         },
     );
+
+    // `FEATHERKIT_SCREENSHOTS=all` also captures every tool, alternating light and dark.
+    if std::env::var("FEATHERKIT_SCREENSHOTS").as_deref() == Ok("all") {
+        let tools_dir = out_dir.join("tools");
+        fs::create_dir_all(&tools_dir).expect("create tools screenshots dir");
+        for (i, meta) in TOOLS.iter().enumerate() {
+            let (pref, tag) = if i % 2 == 0 {
+                (AppearancePref::Light, "light")
+            } else {
+                (AppearancePref::Dark, "dark")
+            };
+            let name = format!("tools/{}_{tag}.png", meta.id.key());
+            capture(&name, 1200.0, 780.0, "zh-CN", pref, &|app| {
+                app.set_page(Page::Tool(meta.id));
+            });
+        }
+    }
 }

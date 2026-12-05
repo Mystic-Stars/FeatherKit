@@ -67,6 +67,7 @@ fn wcag_row(ui: &mut Ui<'_>, label: impl std::fmt::Display, fg: Rgba8, bg: Rgba8
     let pass_aaa = ratio >= 7.0;
     let pass_large = ratio >= 3.0;
     let grouped = w::page::enter_group_row(ui);
+    let panel_bg = crate::theme::group_bg(&ui.theme());
 
     ui.row()
         .w_fill()
@@ -74,7 +75,9 @@ fn wcag_row(ui: &mut Ui<'_>, label: impl std::fmt::Display, fg: Rgba8, bg: Rgba8
         .py(10)
         .gap(12)
         .items_center()
-        .when(!grouped, |r| r.bg_surface().bordered().rounded_lg())
+        .when(!grouped, |r| {
+            r.bg(panel_bg).rounded(crate::theme::RADIUS_PANEL)
+        })
         .children(|ui| {
             // Live contrast preview chip (user-data colors)
             ui.row()

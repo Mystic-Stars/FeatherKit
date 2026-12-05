@@ -48,7 +48,8 @@ pub fn value_row(ui: &mut Ui<'_>, label: impl Display, value: &str) {
 
 /// Displays a labeled read-only monospaced value with an optional status badge and copy button.
 ///
-/// Inside a [`group`](crate::widgets::group) the row is flat; on its own it renders as a card.
+/// Inside a [`group`](crate::widgets::group) the row is flat; on its own it renders as a tinted
+/// block.
 /// Empty values show a muted dash placeholder and disable the copy button.
 pub fn value_row_with_badge(
     ui: &mut Ui<'_>,
@@ -59,14 +60,15 @@ pub fn value_row_with_badge(
 ) {
     let grouped = enter_group_row(ui);
     let t = ui.theme();
+    let bg = crate::theme::group_bg(&t);
     ui.row()
         .w_fill()
-        .min_h(44)
-        .px(16)
-        .py(6)
+        .min_h(40)
+        .px(14)
+        .py(5)
         .gap(12)
         .items_center()
-        .when(!grouped, |r| r.bg_surface().bordered().rounded_lg())
+        .when(!grouped, |r| r.bg(bg).rounded(crate::theme::RADIUS_PANEL))
         .children(|ui| {
             ui.text(label).text_sm().muted().w(128).truncate();
             if value.is_empty() {

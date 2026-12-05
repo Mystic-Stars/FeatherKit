@@ -157,14 +157,14 @@ impl Tool for Base64ImageTool {
                     );
                 });
 
+                let panel_bg = crate::theme::group_bg(&ui.theme());
                 ui.row()
                     .w_fill()
                     .p(16)
                     .gap(12)
                     .items_center()
-                    .bg_surface()
-                    .bordered()
-                    .rounded_lg()
+                    .bg(panel_bg)
+                    .rounded(crate::theme::RADIUS_PANEL)
                     .children(|ui| {
                         if ui
                             .button(t!("b64img-pick-image"))
@@ -210,13 +210,13 @@ impl Tool for Base64ImageTool {
                 if let Some(ref err) = self.decode_error {
                     ui.alert(err).title(t!("common-error")).danger();
                 } else if let Some(ref dec) = self.decoded {
+                    let panel_bg = crate::theme::group_bg(&ui.theme());
                     ui.column()
                         .w_fill()
                         .p(16)
                         .gap(12)
-                        .bg_surface()
-                        .bordered()
-                        .rounded_lg()
+                        .bg(panel_bg)
+                        .rounded(crate::theme::RADIUS_PANEL)
                         .children(|ui| {
                             ui.row()
                                 .w_fill()
