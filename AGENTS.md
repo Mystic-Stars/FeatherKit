@@ -27,7 +27,7 @@
 6. **`ref/` 只读。** 那里是参考源码（DevToys、CPUI），不参与构建，不得修改、不得被 workspace 引用。
 7. **保持轻量。** 新增依赖前先问：标准库或已有依赖能否解决？优先 `default-features = false`；
    禁止 tokio/async 运行时、WebView、Electron 式方案、巨型依赖（如 `image` 全特性）。
-8. **不要提交密钥/个人路径**；不要在用户未要求时 `git push`。
+8. **不要提交密钥/个人路径**；完成独立且已验证的改动后可自行选择合适的时机本地 `git commit`，但不要在用户未要求时 `git push`。
 
 ---
 
@@ -281,6 +281,7 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 
 ## 12. 提交与交付
 
+- Agent 在完成独立、明确且已通过质量门的改动后，可自行选择合适的时机执行本地 `git commit`（仅暂存本次相关文件，避免混入无关工作区改动）；`git push` 仍需用户明确要求。
 - 小步提交，提交信息用约定式前缀：`feat(tool-jwt): …`、`fix(shell): …`、`refactor`、`docs`、`test`、`chore`。
 - 交付说明中列出：改了什么、如何验证、遗留问题。
 
