@@ -1,71 +1,96 @@
+<div align="center">
+
+<img src="assets/icons/256x256.png" width="84" height="84" alt="FeatherKit" />
+
 # FeatherKit
+
+轻量、离线的 Windows 开发者工具箱，基于 Rust 与 [CPUI](https://cpui.io) 构建。
 
 [![CI](https://github.com/Mystic-Stars/FeatherKit/actions/workflows/ci.yml/badge.svg)](https://github.com/Mystic-Stars/FeatherKit/actions/workflows/ci.yml)
 [![Release](https://github.com/Mystic-Stars/FeatherKit/actions/workflows/release.yml/badge.svg)](https://github.com/Mystic-Stars/FeatherKit/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-> 轻如羽毛的离线开发者工具箱 / A lightweight, offline developer toolkit built with Rust and [CPUI](https://cpui.io).
+[下载最新版本](https://github.com/Mystic-Stars/FeatherKit/releases/latest) · [更新日志](CHANGELOG.md) · [问题反馈](https://github.com/Mystic-Stars/FeatherKit/issues)
 
-## 下载 / Download
+</div>
 
-前往 [GitHub Releases](https://github.com/Mystic-Stars/FeatherKit/releases/latest) 获取 Windows 10 / 11（x64）版本：
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/home-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/home-light.png" />
+    <img src="assets/screenshots/home-light.png" alt="FeatherKit 主页" width="100%" />
+  </picture>
+</p>
 
-- **单文件便携版（Portable `.exe`）**：下载即运行，无需安装，支持在设置内一键原地升级。
-- **安装程序（Windows NSIS `.exe`）**：提供开始菜单快捷方式与卸载入口，支持在设置内自动拉起新版安装程序。
-- **完整性校验**：每个发行版均附带 `SHA256SUMS.txt`，应用内更新会自动验证 SHA-256 摘要。
+## 特性
 
-## 特性 / Features
+- Rust + [CPUI](https://cpui.io) 纯原生渲染，单文件可执行，无 WebView / Electron 与后台常驻
+- 内置 26 个本地离线工具，默认不发起网络请求（仅在手动检查更新时访问 GitHub Releases 并校验 SHA-256）
+- 支持多标签页、剪贴板自动识别、`Ctrl+K` 快速搜索、文件拖放与工具间“发送到…”
+- 内置四套浅色 / 深色配色（晴昼、宣纸、夜航、远山），支持中英文与无边框 / 系统窗口实时切换
 
-- **极致轻量**：纯 CPU 原生渲染（CPUI 0.1.3），无 WebView / Electron，无异步运行时膨胀，单文件可执行，秒开低内存。
-- **离线优先 · 零遥测**：所有 26 个工具均完全在本地离线处理，零遥测、零后台常驻；默认不发起任何网络请求。
-- **可选应用内更新（GitHub Releases）**：在 **设置 → 软件更新** 手动检查或按需开启启动检查；基于 Windows 原生 WinHTTP（自动遵循系统代理），支持进度展示、SHA-256 校验、便携版原地安全替换与安装版自动拉起。
-- **简约现代界面**：100% CPUI 原生组件，支持无边框自定义标题栏 / 系统原生边框实时切换、跟随系统 / 浅色 / 深色外观与四套内置配色（晴昼、宣纸、夜航、远山）、可调字号、紧凑模式、窗口置顶以及简体中文 / English 实时切换。
-- **高效交互**：剪贴板智能识别（支持关闭）、`Ctrl+K` 全局快速搜索面板、文件拖放路由、工具间一键“发送到…”跳转、收藏夹与最近使用记录。
+## 界面预览
 
-## 内置工具（26 个 / Built-in Tools）
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/json-light.png" alt="JSON 格式化" />
+      <br /><sub>JSON 格式化（晴昼）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/jwt-dark.png" alt="JWT 调试器" />
+      <br /><sub>JWT 调试器（夜航）</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/color-dark.png" alt="颜色转换" />
+      <br /><sub>颜色转换（夜航）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/settings-light.png" alt="外观与主题设置" />
+      <br /><sub>外观与主题设置</sub>
+    </td>
+  </tr>
+</table>
+
+## 下载
+
+前往 [GitHub Releases](https://github.com/Mystic-Stars/FeatherKit/releases/latest) 获取 Windows x64 版本（均附带 `SHA256SUMS.txt`）：
+
+- `*-portable.exe`：单文件便携版，免安装，支持在设置内原地更新
+- `*-setup.exe`：Windows NSIS 安装程序
+
+## 内置工具（26）
 
 | 分类 | 工具 |
-|---|---|
-| **转换器 Converters** | JSON ↔ YAML、时间戳转换（多时区）、进制转换（任意精度）、Cron 解析 |
-| **编码 / 解码 Encoders** | Base64 文本（含二进制十六进制预览）、Base64 图片（PNG/JPEG 预览）、URL 编解码与解析、HTML 实体、GZip 压缩、JWT 调试器（解码 / HS256·384·512 验签 / 编码）、二维码生成（PNG 导出）、字符串转义（JSON/C-JS/Unicode/SQL） |
-| **格式化 Formatters** | JSON 格式化（含原生树视图）、SQL 格式化、XML 格式化 |
-| **生成器 Generators** | 哈希 / 校验和 & HMAC（支持大文件后台流式计算与期望值比对）、UUID / ULID 生成与解析、Lorem Ipsum（拉丁/中文假文）、强密码生成（CSPRNG + 熵强度评估） |
-| **图形 Graphics** | 颜色转换（拾色器、HEX/RGB/HSL/HSV/CMYK、WCAG 对比度、10 阶明暗色板） |
-| **测试器 Testers** | 正则测试（实时高亮、捕获分组表、模板替换）、JSONPath 测试（RFC 9535） |
-| **文本 Text** | 文本工具（10 种大小写、9 种行操作、全半角、实时字数统计）、文本对比（行/词/字符级高亮）、列表比较（差/交/并集）、Markdown 原生预览 |
+| --- | --- |
+| **转换** | JSON ↔ YAML、时间戳转换、进制转换、Cron 解析 |
+| **编解码** | Base64 文本、Base64 图片、URL 编解码、HTML 实体、GZip 压缩、JWT 调试器、二维码生成、字符串转义 |
+| **格式化** | JSON 格式化（含树视图）、SQL 格式化、XML 格式化 |
+| **生成** | 哈希 / 校验和 & HMAC、UUID / ULID、Lorem Ipsum、密码生成 |
+| **图形** | 颜色转换（HEX / RGB / HSL / HSV / CMYK、WCAG 对比度、色板） |
+| **测试** | 正则测试、JSONPath 测试 |
+| **文本** | 文本工具（大小写 / 行处理 / 统计）、文本对比、列表比较、Markdown 预览 |
 
-## 构建与打包 / Build & Packaging
+## 从源码构建
 
-环境要求：Rust 1.89+（Windows 10/11）。
+需要 Rust 1.89+（Windows 10 / 11）：
 
 ```powershell
-# 调试运行
-cargo run -p featherkit
+cargo run -p featherkit --release   # 编译并运行
+.\scripts\check.ps1                 # fmt / clippy / test / release 构建
+```
 
-# 发布模式运行
-cargo run -p featherkit --release
+如需打包 NSIS 安装程序（需先安装 `cargo-packager`）：
 
-# 运行完整质量门（fmt / clippy / test / build --release）
-.\scripts\check.ps1
-
-# 打包 Windows NSIS 安装程序（需先安装 cargo install cargo-packager --locked）
+```powershell
 Push-Location crates/featherkit; cargo packager --release --formats nsis; Pop-Location
 ```
 
-## 在线工作流与发布 / Workflows & Releases
+## 致谢与许可
 
-- **CI（`.github/workflows/ci.yml`）**：每次 Push / PR 自动运行 `rustfmt`、`clippy -D warnings`、全量单测、i18n 完整性校验、UI 离屏冒烟测试及 Windows Release 构建，并验证官网静态资源完整性。
-- **自动发版（`.github/workflows/release.yml`）**：推送 `v*` 标签（如 `v0.1.0`）或手动触发后，自动编译 Windows x64 单文件便携版、构建 NSIS 安装包、生成 `SHA256SUMS.txt` 并发布到 GitHub Releases。
-- **官网静态站（`site/` & `.github/workflows/pages.yml`）**：纯静态零构建，所有资源使用相对路径，既可通过 GitHub Pages 自动部署，也可直接托管至任意静态托管平台。
-
-## 文档 / Documentation
-
-- 开发规范：[AGENTS.md](AGENTS.md)
-- 变更日志：[CHANGELOG.md](CHANGELOG.md)
-- 第三方许可声明：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
-
-## 致谢与许可 / Acknowledgements & License
-
-- 灵感与功能参考：[DevToys](https://devtoys.app)
+- 功能参考：[DevToys](https://devtoys.app)
+- 界面与配色参考：[Winc](https://winc.si)（GPL-3.0-or-later）
 - 界面框架：[CPUI](https://cpui.io)
-- 开源许可：[MIT License](LICENSE)
+- 开源协议：[GNU GPL v3.0 or later](LICENSE)（第三方依赖许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)）
