@@ -957,7 +957,7 @@ dependencies = [
  "open",
  "serde",
  "toml",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
  "winresource",
 ]
 
