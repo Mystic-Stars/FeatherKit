@@ -908,7 +908,7 @@ impl App for FeatherKit {
             self.close_other_tabs(keep);
         }
         if tab_events.close_all {
-            let removed: Vec<ToolId> = self.settings.open_tabs.drain(..).collect();
+            let removed = std::mem::take(&mut self.settings.open_tabs);
             for closed in removed {
                 self.record_closed_tab(closed);
             }
