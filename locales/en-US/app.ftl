@@ -44,6 +44,7 @@ app-start-clear = Clear
 app-suggested = Suggested
 app-tab-new = Open tool…
 app-tab-close = Close tab
+app-tab-close-left = Close tabs to the left
 app-tab-close-right = Close tabs to the right
 app-tab-reopen = Reopen closed tab
 app-tab-list = Open tabs

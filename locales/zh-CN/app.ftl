@@ -44,6 +44,7 @@ app-start-clear = 清空
 app-suggested = 推荐
 app-tab-new = 打开工具…
 app-tab-close = 关闭标签页
+app-tab-close-left = 关闭左侧标签页
 app-tab-close-right = 关闭右侧标签页
 app-tab-reopen = 重新打开已关闭标签页
 app-tab-list = 已打开的标签页

@@ -18,7 +18,8 @@ struct Harness {
 impl Harness {
     fn new() -> Self {
         i18n::translations().install();
-        let app = FeatherKit::for_test();
+        let mut app = FeatherKit::for_test();
+        app.settings_mut().language = Some("en-US".to_owned());
         let (light, dark) = theme::build_themes(app.settings());
         let mut ctx = Context::new(light);
         ctx.set_themes(light, dark);
@@ -262,6 +263,226 @@ fn tab_drag_reorders_tabs() {
     h.frames(2);
 
     assert_eq!(h.app.settings().open_tabs, vec![ToolId::Uuid, ToolId::Hash]);
+}
+
+#[test]
+fn tab_drag_follows_cursor_before_swap_and_settles_smoothly() {
+    let mut h = Harness::new();
+    h.app.open_tool_with_text(ToolId::Hash, "a");
+    h.app.open_tool_with_text(ToolId::Uuid, "");
+    h.app.open_tool_with_text(ToolId::Jwt, "");
+    h.frames(4);
+    assert_eq!(h.app.page(), Page::Tool(ToolId::Jwt));
+
+    // Pressing on the inactive first tab (Hash) immediately activates it on mouse down.
+    h.ctx.input.pointer = Some((350.0, 60.0));
+    h.frames(1);
+    h.ctx.input.pressed = true;
+    h.ctx.input.down = true;
+    h.frames(1);
+    assert_eq!(h.app.page(), Page::Tool(ToolId::Hash));
+    let at_press = h.target.snapshot().pixels.clone();
+
+    // Dragging 32 px right moves the lifted tab smoothly with the cursor even before swapping.
+    h.ctx.input.pointer = Some((382.0, 60.0));
+    h.frames(1);
+    assert_eq!(
+        h.app.settings().open_tabs,
+        vec![ToolId::Hash, ToolId::Uuid, ToolId::Jwt]
+    );
+    assert_ne!(
+        at_press,
+        h.target.snapshot().pixels,
+        "dragged tab should follow the pointer visually before crossing a neighbor midpoint"
+    );
+
+    // Dragging all the way past both neighbors reorders across both in one sweep.
+    h.ctx.input.pointer = Some((760.0, 60.0));
+    h.frames(1);
+    assert_eq!(
+        h.app.settings().open_tabs,
+        vec![ToolId::Uuid, ToolId::Jwt, ToolId::Hash]
+    );
+
+    // Releasing starts the drop-settle slide and settles cleanly within a few frames.
+    h.ctx.input.released = true;
+    h.ctx.input.down = false;
+    h.frames(5);
+    let settled = h.target.snapshot().pixels.clone();
+    h.frames(2);
+    assert_eq!(
+        settled,
+        h.target.snapshot().pixels,
+        "tab bar should settle completely after drop animation"
+    );
+}
+
+#[test]
+fn tab_drag_auto_scrolls_overflowing_strip() {
+    let mut h = Harness::new();
+    let tools = [
+        ToolId::Hash,
+        ToolId::Uuid,
+        ToolId::Jwt,
+        ToolId::Url,
+        ToolId::Html,
+        ToolId::Gzip,
+        ToolId::JsonFormatter,
+        ToolId::XmlFormatter,
+        ToolId::SqlFormatter,
+        ToolId::Regex,
+    ];
+    for id in tools {
+        h.app.set_page(Page::Tool(id));
+    }
+    h.app.set_page(Page::Tool(ToolId::Hash));
+    h.frames(5);
+
+    // Grab the first tab (Hash) and hold near the right edge of the overflowing viewport
+    // (content card 272..1194, right inset 8 -> 1186, buttons 28+2+28+6=64 -> viewport ends ~1122).
+    h.ctx.input.pointer = Some((350.0, 60.0));
+    h.frames(1);
+    h.ctx.input.pressed = true;
+    h.ctx.input.down = true;
+    h.frames(1);
+    h.ctx.input.pointer = Some((1114.0, 60.0));
+    h.frames(18);
+    h.ctx.input.released = true;
+    h.ctx.input.down = false;
+    h.frames(5);
+
+    let pos = h
+        .app
+        .settings()
+        .open_tabs
+        .iter()
+        .position(|&id| id == ToolId::Hash)
+        .expect("Hash still open");
+    assert!(
+        pos >= 6,
+        "edge auto-scroll should carry dragged tab deep into the overflowed strip (pos={pos})"
+    );
+}
+
+#[test]
+fn tab_multi_select_gathers_and_drags_group() {
+    let mut h = Harness::new();
+    for id in [ToolId::Hash, ToolId::Uuid, ToolId::Jwt, ToolId::Url] {
+        h.app.set_page(Page::Tool(id));
+    }
+    h.app.set_page(Page::Tool(ToolId::Hash));
+    h.frames(4);
+
+    // Find approximate x of the 3rd tab (Jwt): Hash (~158) + 4 + Uuid (~196) + 4 -> starts ~673.
+    // Ctrl+Click on Jwt to add it to the selection alongside active Hash.
+    h.ctx.input.command = true;
+    h.click(720.0, 60.0);
+    h.ctx.input.command = false;
+    h.frames(2);
+    assert_eq!(h.app.page(), Page::Tool(ToolId::Jwt));
+
+    // Press on Jwt and drag past Url (4th tab) to carry the {Hash, Jwt} block past Url.
+    h.ctx.input.pointer = Some((720.0, 60.0));
+    h.frames(1);
+    h.ctx.input.pressed = true;
+    h.ctx.input.down = true;
+    h.frames(1);
+    h.ctx.input.pointer = Some((980.0, 60.0));
+    h.frames(4);
+    h.ctx.input.released = true;
+    h.ctx.input.down = false;
+    h.frames(4);
+
+    assert_eq!(
+        h.app.settings().open_tabs,
+        vec![ToolId::Uuid, ToolId::Url, ToolId::Hash, ToolId::Jwt]
+    );
+}
+
+#[test]
+fn tab_width_lock_keeps_close_button_under_cursor_for_rapid_closing() {
+    let mut h = Harness::new();
+    // Open tabs of very different label lengths (wide -> narrow -> wide).
+    for id in [
+        ToolId::CertInspector,
+        ToolId::Cron,
+        ToolId::JsonFormatter,
+        ToolId::Jwt,
+    ] {
+        h.app.set_page(Page::Tool(id));
+    }
+    h.app.set_page(Page::Tool(ToolId::CertInspector));
+    h.frames(5);
+
+    // Middle-click near the right edge of the first (wide) tab; Cron is much narrower naturally,
+    // yet width_lock holds Cron at CertInspector's width until the cursor leaves the tab bar.
+    // Wait past the 70ms fade + 150ms slide (335ms = 5 frames), then middle-click the SAME spot.
+    let spot_x = 490.0;
+    h.ctx.input.pointer = Some((spot_x, 60.0));
+    h.frames(2);
+    h.app.trigger_middle_click_for_test();
+    h.frames(6);
+    assert_eq!(
+        h.app.settings().open_tabs,
+        vec![ToolId::Cron, ToolId::JsonFormatter, ToolId::Jwt]
+    );
+
+    // Without moving the cursor, middle-click again: must close Cron (still under spot_x via lock).
+    h.app.trigger_middle_click_for_test();
+    h.frames(6);
+    assert_eq!(
+        h.app.settings().open_tabs,
+        vec![ToolId::JsonFormatter, ToolId::Jwt]
+    );
+
+    // Moving vertically out of the tab bar releases the width lock cleanly.
+    h.ctx.input.pointer = Some((spot_x, 300.0));
+    h.frames(5);
+}
+
+#[test]
+fn tab_wheel_glides_overflowing_strip_smoothly() {
+    let mut h = Harness::new();
+    for id in [
+        ToolId::Hash,
+        ToolId::Uuid,
+        ToolId::Jwt,
+        ToolId::Url,
+        ToolId::Html,
+        ToolId::Gzip,
+        ToolId::JsonFormatter,
+        ToolId::XmlFormatter,
+        ToolId::SqlFormatter,
+    ] {
+        h.app.set_page(Page::Tool(id));
+    }
+    h.app.set_page(Page::Tool(ToolId::Hash));
+    h.frames(4);
+
+    h.ctx.input.pointer = Some((500.0, 60.0));
+    h.frames(1);
+    let before = h.target.snapshot().pixels.clone();
+
+    h.ctx.input.scroll = 140.0;
+    h.frames(1);
+    let mid = h.target.snapshot().pixels.clone();
+    assert_ne!(
+        before, mid,
+        "wheel scroll should start moving the tab strip"
+    );
+
+    h.frames(4);
+    let settled = h.target.snapshot().pixels.clone();
+    assert_ne!(
+        mid, settled,
+        "wheel glide should continue easing across frames"
+    );
+    h.frames(2);
+    assert_eq!(
+        settled,
+        h.target.snapshot().pixels,
+        "wheel glide should settle cleanly"
+    );
 }
 
 #[test]

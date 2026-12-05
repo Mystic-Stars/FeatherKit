@@ -316,6 +316,77 @@ impl FeatherKit {
         self.settings_dirty = true;
     }
 
+    /// Closes one or more tabs, dropping their cached tool states and moving the current page to
+    /// the nearest surviving tab (or Home) if the active tab was among them.
+    fn close_tabs(&mut self, ids: &[ToolId]) {
+        if ids.is_empty() {
+            return;
+        }
+        if ids.len() == 1 {
+            self.close_tab(ids[0]);
+            return;
+        }
+        let active_pos = match self.page {
+            Page::Tool(cur) if ids.contains(&cur) => {
+                self.settings.open_tabs.iter().position(|&t| t == cur)
+            }
+            _ => None,
+        };
+        let mut removed_any = false;
+        let to_remove: Vec<ToolId> = self
+            .settings
+            .open_tabs
+            .iter()
+            .copied()
+            .filter(|id| ids.contains(id))
+            .collect();
+        for closed in to_remove {
+            self.settings.open_tabs.retain(|&t| t != closed);
+            self.tools.remove(&closed);
+            self.record_closed_tab(closed);
+            removed_any = true;
+        }
+        if !removed_any {
+            return;
+        }
+        if let Some(old_pos) = active_pos {
+            let next = self
+                .settings
+                .open_tabs
+                .get(old_pos)
+                .or_else(|| self.settings.open_tabs.last())
+                .copied();
+            self.flush_pending_recent_if_dwelled();
+            self.pending_recent = None;
+            self.page = next.map_or(Page::Home, Page::Tool);
+            self.settings.last_page = next;
+        }
+        self.settings_dirty = true;
+    }
+
+    /// Closes every tab to the left of `id`, dropping their cached tool states.
+    fn close_tabs_to_left(&mut self, id: ToolId) {
+        let removed = self.settings.close_tabs_to_left(id);
+        if removed.is_empty() {
+            return;
+        }
+        let mut active_removed = false;
+        for closed in removed {
+            if self.page == Page::Tool(closed) {
+                active_removed = true;
+            }
+            self.tools.remove(&closed);
+            self.record_closed_tab(closed);
+        }
+        if active_removed {
+            self.flush_pending_recent_if_dwelled();
+            self.pending_recent = None;
+            self.page = Page::Tool(id);
+            self.settings.last_page = Some(id);
+        }
+        self.settings_dirty = true;
+    }
+
     /// Closes every tab to the right of `id`, dropping their cached tool states.
     fn close_tabs_to_right(&mut self, id: ToolId) {
         let removed = self.settings.close_tabs_to_right(id);
@@ -339,25 +410,33 @@ impl FeatherKit {
         self.settings_dirty = true;
     }
 
-    /// Keeps only `keep` open as a tab, discarding all other tool states.
-    fn close_other_tabs(&mut self, keep: ToolId) {
+    /// Keeps only the tabs listed in `keep` open, discarding all other tool states.
+    fn keep_only_tabs(&mut self, keep: &[ToolId]) {
+        if keep.is_empty() {
+            return;
+        }
         let removed: Vec<ToolId> = self
             .settings
             .open_tabs
             .iter()
             .copied()
-            .filter(|&id| id != keep)
+            .filter(|id| !keep.contains(id))
             .collect();
+        if removed.is_empty() {
+            return;
+        }
         for closed in removed {
             self.record_closed_tab(closed);
         }
-        self.tools.retain(|&id, _| id == keep);
-        self.settings.open_tabs = vec![keep];
-        if self.page != Page::Tool(keep) {
+        self.tools.retain(|id, _| keep.contains(id));
+        self.settings.open_tabs.retain(|id| keep.contains(id));
+        let active_kept =
+            matches!(self.page, Page::Tool(cur) if self.settings.open_tabs.contains(&cur));
+        if !active_kept && let Some(&fallback) = self.settings.open_tabs.first() {
             self.flush_pending_recent_if_dwelled();
             self.pending_recent = None;
-            self.page = Page::Tool(keep);
-            self.settings.last_page = Some(keep);
+            self.page = Page::Tool(fallback);
+            self.settings.last_page = Some(fallback);
         }
         self.settings_dirty = true;
     }
@@ -515,7 +594,7 @@ impl FeatherKit {
         &mut self,
         ui: &mut Ui<'_>,
         show_sidebar_expand: bool,
-        middle_clicked: bool,
+        middle: tabs::MiddleInput,
         home_events: &mut home::HomeEvents,
         header_events: &mut header::HeaderEvents,
         tab_events: &mut tabs::TabEvents,
@@ -529,7 +608,7 @@ impl FeatherKit {
             ui,
             self.page,
             &self.settings.open_tabs,
-            middle_clicked,
+            middle,
             can_reopen,
             |ui| {
                 if show_sidebar_expand {
@@ -730,8 +809,16 @@ impl App for FeatherKit {
         let mut status_events = status_bar::StatusEvents::default();
         let mut tool_interacted = false;
 
-        let middle_clicked = std::mem::take(&mut self.pending_middle_click)
-            || (!self.headless && window_chrome::take_middle_click());
+        let (middle_pressed, middle_released) = if self.headless {
+            (false, false)
+        } else {
+            window_chrome::take_middle_events()
+        };
+        let middle = tabs::MiddleInput {
+            pressed: middle_pressed,
+            released: middle_released,
+            instant_click: std::mem::take(&mut self.pending_middle_click),
+        };
 
         let t = ui.theme();
         let collapsed = self.settings.sidebar_collapsed;
@@ -801,7 +888,7 @@ impl App for FeatherKit {
                             self.show_content(
                                 ui,
                                 collapsed && !use_custom_titlebar,
-                                middle_clicked,
+                                middle,
                                 &mut home_events,
                                 &mut header_events,
                                 &mut tab_events,
@@ -883,12 +970,13 @@ impl App for FeatherKit {
         }
 
         // Tab bar events
-        if let Some(id) = tab_events.close {
-            self.close_tab(id);
-        } else if let Some((from, to)) = tab_events.reorder {
-            if self.settings.move_tab(from, to) {
-                self.settings_dirty = true;
-            }
+        if let Some(order) = tab_events.new_order
+            && self.settings.set_tab_order(order)
+        {
+            self.settings_dirty = true;
+        }
+        if !tab_events.close_tabs.is_empty() {
+            self.close_tabs(&tab_events.close_tabs);
         } else if let Some(page) = tab_events.activate
             && page != self.page
         {
@@ -901,11 +989,14 @@ impl App for FeatherKit {
             };
             self.settings_dirty = true;
         }
+        if let Some(id) = tab_events.close_left {
+            self.close_tabs_to_left(id);
+        }
         if let Some(id) = tab_events.close_right {
             self.close_tabs_to_right(id);
         }
-        if let Some(keep) = tab_events.close_others {
-            self.close_other_tabs(keep);
+        if let Some(keep) = tab_events.keep_only {
+            self.keep_only_tabs(&keep);
         }
         if tab_events.close_all {
             let removed = std::mem::take(&mut self.settings.open_tabs);

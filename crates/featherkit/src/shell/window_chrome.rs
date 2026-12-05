@@ -39,15 +39,17 @@ mod imp {
         GetWindowLongW, GetWindowRect, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTLEFT, HTRIGHT,
         HTTOP, HTTOPLEFT, HTTOPRIGHT, IsZoomed, NCCALCSIZE_PARAMS, SM_CXFRAME, SM_CXPADDEDBORDER,
         SM_CYFRAME, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow, WM_MBUTTONUP,
-        WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WS_CAPTION, WS_THICKFRAME,
+        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow, WM_MBUTTONDOWN,
+        WM_MBUTTONUP, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WS_CAPTION,
+        WS_THICKFRAME,
     };
 
     const SUBCLASS_ID: usize = 0xFE47_0001;
 
     static ATTACHED_HWND: AtomicIsize = AtomicIsize::new(0);
     static BORDERLESS: AtomicBool = AtomicBool::new(false);
-    static MIDDLE_CLICKED: AtomicBool = AtomicBool::new(false);
+    static MIDDLE_PRESSED: AtomicBool = AtomicBool::new(false);
+    static MIDDLE_RELEASED: AtomicBool = AtomicBool::new(false);
 
     struct FindState {
         exact: HWND,
@@ -120,7 +122,8 @@ mod imp {
     ) -> LRESULT {
         if msg == WM_NCDESTROY {
             ATTACHED_HWND.store(0, Ordering::Release);
-            MIDDLE_CLICKED.store(false, Ordering::Release);
+            MIDDLE_PRESSED.store(false, Ordering::Release);
+            MIDDLE_RELEASED.store(false, Ordering::Release);
             // SAFETY: Removing our own subclass when the window is destroyed.
             unsafe {
                 RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);
@@ -128,8 +131,14 @@ mod imp {
             }
         }
 
-        if msg == WM_MBUTTONUP {
-            MIDDLE_CLICKED.store(true, Ordering::Release);
+        if msg == WM_MBUTTONDOWN {
+            MIDDLE_PRESSED.store(true, Ordering::Release);
+            // SAFETY: Requests a repaint of our own client area so the UI reads the event.
+            unsafe {
+                InvalidateRect(hwnd, std::ptr::null(), 0);
+            }
+        } else if msg == WM_MBUTTONUP {
+            MIDDLE_RELEASED.store(true, Ordering::Release);
             // SAFETY: Requests a repaint of our own client area so the UI reads the event.
             unsafe {
                 InvalidateRect(hwnd, std::ptr::null(), 0);
@@ -327,8 +336,11 @@ mod imp {
         }
     }
 
-    pub fn take_middle_click() -> bool {
-        MIDDLE_CLICKED.swap(false, Ordering::AcqRel)
+    pub fn take_middle_events() -> (bool, bool) {
+        (
+            MIDDLE_PRESSED.swap(false, Ordering::AcqRel),
+            MIDDLE_RELEASED.swap(false, Ordering::AcqRel),
+        )
     }
 }
 
@@ -341,8 +353,8 @@ mod imp {
     }
     pub fn minimize() {}
     pub fn toggle_maximize() {}
-    pub fn take_middle_click() -> bool {
-        false
+    pub fn take_middle_events() -> (bool, bool) {
+        (false, false)
     }
 }
 
@@ -371,7 +383,7 @@ pub fn toggle_maximize() {
     imp::toggle_maximize();
 }
 
-/// Consumes a pending middle mouse button click captured from the native window procedure.
-pub fn take_middle_click() -> bool {
-    imp::take_middle_click()
+/// Consumes pending middle mouse button `(pressed, released)` events from the native window proc.
+pub fn take_middle_events() -> (bool, bool) {
+    imp::take_middle_events()
 }

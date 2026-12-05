@@ -418,14 +418,62 @@ fn capture_visual_audit_screenshots_if_requested() {
                 app.set_page(Page::Tool(ToolId::Base64Text));
             },
             &|ctx, target, app, now| {
-                // Hover an inactive tab (Timestamp) to inspect hover fill, hidden adjacent
-                // dividers, and revealed circular close button.
+                // Scroll slightly so both left and right 24 px overflow fades are active, then
+                // hover an inactive tab to inspect hover fill, dividers, fades, and close button.
                 ctx.input.pointer = Some((460.0, 60.0));
+                for _ in 0..2 {
+                    *now += std::time::Duration::from_millis(67);
+                    ctx.input.time = Some(*now);
+                    ctx.frame(target, app);
+                }
+                ctx.input.scroll = 48.0;
                 for _ in 0..5 {
                     *now += std::time::Duration::from_millis(67);
                     ctx.input.time = Some(*now);
                     ctx.frame(target, app);
                 }
+            },
+        );
+    }
+
+    for (name, pref) in [
+        ("16_tabs_dragging_light_zh.png", AppearancePref::Light),
+        ("17_tabs_dragging_dark_zh.png", AppearancePref::Dark),
+    ] {
+        capture_interactive(
+            name,
+            1000.0,
+            680.0,
+            pref,
+            &|app| {
+                for id in [
+                    ToolId::JsonYaml,
+                    ToolId::Timestamp,
+                    ToolId::Base64Text,
+                    ToolId::Url,
+                    ToolId::Jwt,
+                ] {
+                    app.set_page(Page::Tool(id));
+                }
+                app.set_page(Page::Tool(ToolId::Timestamp));
+            },
+            &|ctx, target, app, now| {
+                // Grab the second tab (Timestamp) and lift-drag it halfway over the third tab.
+                ctx.input.pointer = Some((500.0, 60.0));
+                *now += std::time::Duration::from_millis(67);
+                ctx.input.time = Some(*now);
+                ctx.frame(target, app);
+
+                ctx.input.pressed = true;
+                ctx.input.down = true;
+                *now += std::time::Duration::from_millis(67);
+                ctx.input.time = Some(*now);
+                ctx.frame(target, app);
+
+                ctx.input.pointer = Some((585.0, 60.0));
+                *now += std::time::Duration::from_millis(67);
+                ctx.input.time = Some(*now);
+                ctx.frame(target, app);
             },
         );
     }

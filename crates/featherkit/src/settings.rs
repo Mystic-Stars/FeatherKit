@@ -255,6 +255,30 @@ impl Settings {
         true
     }
 
+    /// Replaces the open tab order with `order` when it is a permutation of the current tabs;
+    /// returns `true` when the order actually changed.
+    pub fn set_tab_order(&mut self, order: Vec<ToolId>) -> bool {
+        if order.len() != self.open_tabs.len() || order == self.open_tabs {
+            return false;
+        }
+        if !order.iter().all(|id| self.open_tabs.contains(id)) {
+            return false;
+        }
+        self.open_tabs = order;
+        true
+    }
+
+    /// Closes every tab to the left of `id` and returns the removed tabs in their original order.
+    pub fn close_tabs_to_left(&mut self, id: ToolId) -> Vec<ToolId> {
+        let Some(pos) = self.open_tabs.iter().position(|&t| t == id) else {
+            return Vec::new();
+        };
+        if pos == 0 {
+            return Vec::new();
+        }
+        self.open_tabs.drain(..pos).collect()
+    }
+
     /// Closes every tab to the right of `id` and returns the removed tabs in their original order.
     pub fn close_tabs_to_right(&mut self, id: ToolId) -> Vec<ToolId> {
         let Some(pos) = self.open_tabs.iter().position(|&t| t == id) else {
@@ -401,6 +425,21 @@ mod tests {
         assert_eq!(removed, vec![ToolId::Jwt, ToolId::Url]);
         assert_eq!(s.open_tabs, vec![ToolId::Hash, ToolId::Uuid]);
         assert!(s.close_tabs_to_right(ToolId::Uuid).is_empty());
+
+        s.open_tab(ToolId::Jwt);
+        assert_eq!(s.close_tabs_to_left(ToolId::Hash), Vec::<ToolId>::new());
+        assert_eq!(
+            s.close_tabs_to_left(ToolId::Jwt),
+            vec![ToolId::Hash, ToolId::Uuid]
+        );
+        assert_eq!(s.open_tabs, vec![ToolId::Jwt]);
+
+        s.open_tab(ToolId::Hash);
+        s.open_tab(ToolId::Uuid);
+        assert!(s.set_tab_order(vec![ToolId::Uuid, ToolId::Jwt, ToolId::Hash]));
+        assert_eq!(s.open_tabs, vec![ToolId::Uuid, ToolId::Jwt, ToolId::Hash]);
+        assert!(!s.set_tab_order(vec![ToolId::Uuid, ToolId::Jwt, ToolId::Hash]));
+        assert!(!s.set_tab_order(vec![ToolId::Url, ToolId::Jwt, ToolId::Hash]));
     }
 
     #[test]
