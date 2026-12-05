@@ -214,7 +214,7 @@ fn capture_visual_audit_screenshots_if_requested() {
         &|app| {
             app.open_tool_with_text(
                 ToolId::JsonFormatter,
-                r#"{"app":"FeatherKit","version":"0.1.0","lightweight":true,"features":["CPUI","Offline","Fast"]}"#,
+                r#"{"app":"FeatherKit","version":"0.2.0","lightweight":true,"features":["CPUI","Offline","Fast"]}"#,
             );
         },
     );
@@ -480,5 +480,126 @@ fn capture_visual_audit_screenshots_if_requested() {
                 app.set_page(Page::Tool(meta.id));
             });
         }
+    }
+}
+
+#[test]
+fn capture_readme_screenshots_if_requested() {
+    if std::env::var_os("FEATHERKIT_README_SHOTS").is_none() {
+        return;
+    }
+
+    i18n::translations().install();
+    let out_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/screenshots");
+    fs::create_dir_all(&out_dir).expect("create assets/screenshots dir");
+
+    let scale: f32 = std::env::var("FEATHERKIT_README_SCALE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(1.5);
+
+    let capture = |name: &str, pref: AppearancePref, setup: &dyn Fn(&mut FeatherKit)| {
+        let mut app = FeatherKit::for_test();
+        app.settings_mut().language = Some("zh-CN".to_owned());
+        app.settings_mut().appearance = pref;
+        app.settings_mut().smart_detect = true;
+        app.settings_mut().favorites = vec![ToolId::JsonFormatter, ToolId::Jwt, ToolId::Color];
+        app.settings_mut().recent = vec![ToolId::Base64Text, ToolId::Timestamp, ToolId::Regex];
+        setup(&mut app);
+
+        let (light, dark) = theme::build_themes(app.settings());
+        let mut target = Offscreen::new(1200.0, 780.0, scale).expect("offscreen");
+        let mut ctx = Context::new(Theme::light());
+        ctx.set_themes(light, dark);
+        ctx.set_appearance(Appearance::from(pref));
+        ctx.set_keymap(actions::default_keymap());
+        let mut now = std::time::Instant::now();
+        for _ in 0..10 {
+            now += std::time::Duration::from_millis(67);
+            ctx.input.time = Some(now);
+            ctx.frame(&mut target, &mut app);
+        }
+        save_snapshot(&target, &out_dir.join(name));
+    };
+
+    for (name, pref) in [
+        ("home-light.png", AppearancePref::Light),
+        ("home-dark.png", AppearancePref::Dark),
+    ] {
+        capture(name, pref, &|app| {
+            app.detect_text(r#"{"name":"FeatherKit","tools":26}"#);
+            app.set_page(Page::Home);
+        });
+    }
+
+    capture("json-light.png", AppearancePref::Light, &|app| {
+        app.set_page(Page::Tool(ToolId::Timestamp));
+        app.open_tool_with_text(
+            ToolId::JsonFormatter,
+            r#"{"app":"FeatherKit","version":"0.2.0","ui":"CPUI","offline":true,"themes":["晴昼","宣纸","夜航","远山"]}"#,
+        );
+    });
+
+    let sample_jwt = featherkit_core::encode::jwt::encode_jwt(
+        r#"{"alg":"HS256","typ":"JWT"}"#,
+        r#"{"sub":"1234567890","name":"FeatherKit","iat":1735689600,"exp":1893456000}"#,
+        featherkit_core::encode::jwt::JwtAlg::Hs256,
+        "featherkit-demo-secret",
+        false,
+    )
+    .expect("sample jwt");
+
+    capture("jwt-dark.png", AppearancePref::Dark, &|app| {
+        app.set_page(Page::Tool(ToolId::Timestamp));
+        app.set_page(Page::Tool(ToolId::Hash));
+        app.open_tool_with_text(ToolId::Jwt, &sample_jwt);
+    });
+
+    capture("color-dark.png", AppearancePref::Dark, &|app| {
+        app.set_page(Page::Tool(ToolId::JsonFormatter));
+        app.set_page(Page::Tool(ToolId::Color));
+    });
+
+    capture("settings-light.png", AppearancePref::Light, &|app| {
+        app.detect_text(r#"{"name":"FeatherKit","tools":26}"#);
+        app.set_page(Page::Home);
+        app.set_settings_section_for_test(1);
+        app.set_settings_open(true);
+    });
+}
+
+#[test]
+fn capture_site_screenshots_if_requested() {
+    if std::env::var_os("FEATHERKIT_SITE_SHOTS").is_none() {
+        return;
+    }
+
+    i18n::translations().install();
+    let out_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/site-shots");
+    fs::create_dir_all(&out_dir).expect("create target/site-shots dir");
+
+    for (name, scale) in [("app-home@1x.png", 1.0_f32), ("app-home@2x.png", 2.0_f32)] {
+        let mut app = FeatherKit::for_test();
+        app.settings_mut().language = Some("zh-CN".to_owned());
+        app.settings_mut().appearance = AppearancePref::Light;
+        app.settings_mut().smart_detect = true;
+        app.settings_mut().favorites = vec![ToolId::JsonFormatter, ToolId::Jwt, ToolId::Color];
+        app.settings_mut().recent = vec![ToolId::Base64Text, ToolId::Timestamp, ToolId::Regex];
+        app.detect_text(r#"{"name":"FeatherKit","tools":26}"#);
+        app.set_page(Page::Home);
+
+        let (light, dark) = theme::build_themes(app.settings());
+        let mut target = Offscreen::new(1200.0, 780.0, scale).expect("offscreen");
+        let mut ctx = Context::new(Theme::light());
+        ctx.set_themes(light, dark);
+        ctx.set_appearance(Appearance::Light);
+        ctx.set_keymap(actions::default_keymap());
+        let mut now = std::time::Instant::now();
+        for _ in 0..10 {
+            now += std::time::Duration::from_millis(67);
+            ctx.input.time = Some(now);
+            ctx.frame(&mut target, &mut app);
+        }
+        save_snapshot(&target, &out_dir.join(name));
     }
 }
