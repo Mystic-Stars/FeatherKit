@@ -4,6 +4,13 @@ All notable changes to FeatherKit are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-05
+
+### Fixed
+- **Multiline Text Area Sizing (`fit_rows`)**:
+  - Compute the tool viewport height from the fixed outer body container rather than scrolled child coordinates, and derive `content_top` from the same layout pass before rendering the tool body so scrolling down no longer stretches text areas or causes multi-pass flicker.
+  - Match CPUI's exact `line_advance` formula in `row_advance` and add a `0.5 px` deadband to eliminate ±1 row boundary oscillation across font sizes and layouts.
+
 ## [0.2.3] - 2026-12-05
 
 ### Fixed
