@@ -68,7 +68,7 @@ impl ListCompareTool {
 
 impl Tool for ListCompareTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
+        w::group(ui, |ui| {
             w::option_row(
                 ui,
                 IconName::Type,

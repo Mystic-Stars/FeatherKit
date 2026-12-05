@@ -131,27 +131,32 @@ impl Tool for HashTool {
             self.dirty = true;
         }
 
-        w::section(ui, t!("common-config"), |ui| {
+        w::group(ui, |ui| {
             w::option_row(
                 ui,
                 IconName::Hash,
                 t!("hash-algorithms"),
                 None::<&str>,
-                |ui| {
-                    ui.flow().gap(10).children(|ui| {
-                        for (i, &alg) in HashAlgorithm::ALL.iter().enumerate() {
-                            let disabled = self.hmac_enabled && !alg.supports_hmac();
-                            if ui
-                                .checkbox(&mut self.enabled[i], alg.label())
-                                .disabled(disabled)
-                                .changed()
-                            {
-                                self.dirty = true;
-                            }
-                        }
-                    });
-                },
+                |_| {},
             );
+            ui.flow()
+                .w_fill()
+                .px(16)
+                .pb(12)
+                .gap_x(16)
+                .gap_y(8)
+                .children(|ui| {
+                    for (i, &alg) in HashAlgorithm::ALL.iter().enumerate() {
+                        let disabled = self.hmac_enabled && !alg.supports_hmac();
+                        if ui
+                            .checkbox(&mut self.enabled[i], alg.label())
+                            .disabled(disabled)
+                            .changed()
+                        {
+                            self.dirty = true;
+                        }
+                    }
+                });
 
             w::option_row(
                 ui,
@@ -279,7 +284,7 @@ impl Tool for HashTool {
 
         // Results
         if !self.results.is_empty() {
-            w::section(ui, t!("common-output"), |ui| {
+            w::group_section(ui, t!("common-output"), |ui| {
                 for entry in &self.results {
                     let matched = digests_match(&entry.digest, &expected_trimmed);
                     let badge = matched.then(|| t!("hash-matched"));

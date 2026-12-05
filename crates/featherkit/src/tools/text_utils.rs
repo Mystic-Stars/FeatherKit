@@ -66,88 +66,90 @@ impl Tool for TextUtilsTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
         let mut clicked_transform: Option<TextTransform> = None;
 
-        // Case conversion buttons
-        w::section(ui, t!("textu-case-group"), |ui| {
-            ui.flow().gap(6).children(|ui| {
-                let cases = [
-                    ("UPPER", TextTransform::Upper),
-                    ("lower", TextTransform::Lower),
-                    ("Title Case", TextTransform::Title),
-                    ("Sentence case", TextTransform::Sentence),
-                    ("camelCase", TextTransform::Camel),
-                    ("PascalCase", TextTransform::Pascal),
-                    ("snake_case", TextTransform::Snake),
-                    ("CONSTANT_CASE", TextTransform::Constant),
-                    ("kebab-case", TextTransform::Kebab),
-                    ("dot.case", TextTransform::Dot),
-                ];
-                for (label, tr) in cases {
-                    let active = self.last_transform == Some(tr);
-                    let btn = ui
-                        .button(label)
-                        .small()
-                        .when(active, |b| b.primary())
-                        .when(!active, |b| b.outline());
-                    if btn.clicked() {
-                        clicked_transform = Some(tr);
+        ui.column()
+            .w_fill()
+            .px(16)
+            .py(14)
+            .gap(12)
+            .bg_surface()
+            .bordered()
+            .rounded_lg()
+            .children(|ui| {
+                // Case conversion buttons
+                transform_row(ui, t!("textu-case-group"), |ui| {
+                    let cases = [
+                        ("UPPER", TextTransform::Upper),
+                        ("lower", TextTransform::Lower),
+                        ("Title Case", TextTransform::Title),
+                        ("Sentence case", TextTransform::Sentence),
+                        ("camelCase", TextTransform::Camel),
+                        ("PascalCase", TextTransform::Pascal),
+                        ("snake_case", TextTransform::Snake),
+                        ("CONSTANT_CASE", TextTransform::Constant),
+                        ("kebab-case", TextTransform::Kebab),
+                        ("dot.case", TextTransform::Dot),
+                    ];
+                    for (label, tr) in cases {
+                        let active = self.last_transform == Some(tr);
+                        let btn = ui
+                            .button(label)
+                            .small()
+                            .when(active, |b| b.primary())
+                            .when(!active, |b| b.outline());
+                        if btn.clicked() {
+                            clicked_transform = Some(tr);
+                        }
                     }
-                }
-            });
-        });
+                });
 
-        // Line operation buttons
-        w::section(ui, t!("textu-line-group"), |ui| {
-            ui.flow().gap(6).children(|ui| {
-                let ops = [
-                    (t!("textu-sort-asc"), TextTransform::SortAsc),
-                    (t!("textu-sort-desc"), TextTransform::SortDesc),
-                    (t!("textu-sort-natural"), TextTransform::SortNatural),
-                    (t!("textu-reverse-lines"), TextTransform::ReverseLines),
-                    (t!("textu-dedup"), TextTransform::DedupLines),
-                    (t!("textu-remove-empty"), TextTransform::RemoveEmptyLines),
-                    (t!("textu-trim-lines"), TextTransform::TrimLines),
-                    (t!("textu-shuffle"), TextTransform::ShuffleLines),
-                    (t!("textu-line-numbers"), TextTransform::NumberLines),
-                ];
-                for (label, tr) in ops {
-                    if ui.button(label).outline().small().clicked() {
-                        clicked_transform = Some(tr);
+                // Line operation buttons
+                transform_row(ui, t!("textu-line-group"), |ui| {
+                    let ops = [
+                        (t!("textu-sort-asc"), TextTransform::SortAsc),
+                        (t!("textu-sort-desc"), TextTransform::SortDesc),
+                        (t!("textu-sort-natural"), TextTransform::SortNatural),
+                        (t!("textu-reverse-lines"), TextTransform::ReverseLines),
+                        (t!("textu-dedup"), TextTransform::DedupLines),
+                        (t!("textu-remove-empty"), TextTransform::RemoveEmptyLines),
+                        (t!("textu-trim-lines"), TextTransform::TrimLines),
+                        (t!("textu-shuffle"), TextTransform::ShuffleLines),
+                        (t!("textu-line-numbers"), TextTransform::NumberLines),
+                    ];
+                    for (label, tr) in ops {
+                        if ui.button(label).outline().small().clicked() {
+                            clicked_transform = Some(tr);
+                        }
                     }
-                }
-            });
-        });
+                });
 
-        // Other transforms
-        w::section(ui, t!("textu-other-group"), |ui| {
-            ui.flow().gap(6).children(|ui| {
-                let others = [
-                    (t!("textu-reverse-text"), TextTransform::ReverseText),
-                    (t!("textu-to-halfwidth"), TextTransform::ToHalfwidth),
-                    (t!("textu-to-fullwidth"), TextTransform::ToFullwidth),
-                ];
-                for (label, tr) in others {
-                    if ui.button(label).outline().small().clicked() {
-                        clicked_transform = Some(tr);
+                // Other transforms
+                transform_row(ui, t!("textu-other-group"), |ui| {
+                    let others = [
+                        (t!("textu-reverse-text"), TextTransform::ReverseText),
+                        (t!("textu-to-halfwidth"), TextTransform::ToHalfwidth),
+                        (t!("textu-to-fullwidth"), TextTransform::ToFullwidth),
+                    ];
+                    for (label, tr) in others {
+                        if ui.button(label).outline().small().clicked() {
+                            clicked_transform = Some(tr);
+                        }
                     }
-                }
-                if !self.output.is_empty()
-                    && ui
-                        .button(t!("textu-apply-input"))
-                        .ghost()
-                        .small()
-                        .icon(IconName::ArrowLeft)
-                        .clicked()
-                {
-                    self.input = self.output.clone();
-                    self.stats_dirty = true;
-                }
+                    if !self.output.is_empty()
+                        && ui
+                            .button(t!("textu-apply-input"))
+                            .ghost()
+                            .small()
+                            .icon(IconName::ArrowLeft)
+                            .clicked()
+                    {
+                        self.input = self.output.clone();
+                        self.stats_dirty = true;
+                    }
+                });
             });
-        });
 
         // Input & Output editors
-        let spec = w::IoSpec::new("text-utils")
-            .save_name("transformed.txt")
-            .reserved_px(500.0);
+        let spec = w::IoSpec::new("text-utils").save_name("transformed.txt");
         let ev = w::io_split(ui, spec, &mut self.input, &self.output, None);
         if ev.input_changed {
             self.stats_dirty = true;
@@ -192,4 +194,18 @@ impl Tool for TextUtilsTool {
     fn output_text(&self) -> Option<&str> {
         (!self.output.is_empty()).then_some(self.output.as_str())
     }
+}
+
+/// Renders one labeled family of transform buttons inside the palette card.
+fn transform_row(
+    ui: &mut Ui<'_>,
+    label: impl std::fmt::Display,
+    buttons: impl FnOnce(&mut Ui<'_>),
+) {
+    ui.row().w_fill().gap(12).items_start().children(|ui| {
+        ui.row().w(96).h(28).items_center().children(|ui| {
+            ui.text(label).text_sm().muted().truncate();
+        });
+        ui.flow().w_fill().gap(6).children(buttons);
+    });
 }

@@ -35,31 +35,31 @@ impl XmlFormatterTool {
 
 impl Tool for XmlFormatterTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
-            w::option_row(
-                ui,
-                IconName::Indent,
-                t!("common-indent"),
-                None::<&str>,
-                |ui| {
+        w::toolbar(
+            ui,
+            self,
+            |ui, this| {
+                w::inline_field(ui, IconName::Indent, t!("common-indent"), |ui| {
                     let indents = [
                         (XmlIndent::TwoSpaces, t!("common-indent-2")),
                         (XmlIndent::FourSpaces, t!("common-indent-4")),
                         (XmlIndent::Tab, t!("common-indent-tab")),
                         (XmlIndent::Minify, t!("common-indent-minify")),
                     ];
-                    if ui.select(&mut self.indent, &indents).w(150).changed() {
-                        self.dirty = true;
+                    if ui.select(&mut this.indent, &indents).w(130).changed() {
+                        this.dirty = true;
                     }
-                },
-            );
-        });
+                });
+            },
+            |_, _| {},
+        );
 
         let spec = w::IoSpec::new("xml-formatter")
             .save_name("formatted.xml")
             .filter("XML", &["xml", "svg", "xsd"])
             .allow_swap(false)
-            .reserved_px(330.0);
+            .stats(true)
+            .validity(true);
         let ev = w::io_split(
             ui,
             spec,
@@ -69,10 +69,6 @@ impl Tool for XmlFormatterTool {
         );
         if ev.input_changed {
             self.dirty = true;
-        }
-
-        if !self.input.is_empty() {
-            w::status_badges(ui, Some(self.error.is_none()), &self.output);
         }
 
         if self.dirty {

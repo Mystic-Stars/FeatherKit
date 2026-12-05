@@ -5,8 +5,7 @@ use featherkit_core::encode::jwt::{
     DecodedJwt, JwtAlg, TokenTimeStatus, VerifyStatus, decode_jwt, encode_jwt, verify_jwt,
 };
 
-use crate::i18n;
-use crate::registry::{ToolId, meta};
+use crate::registry::ToolId;
 use crate::tools::{Tool, ToolCx};
 use crate::widgets as w;
 
@@ -197,15 +196,10 @@ impl JwtTool {
                     }
                 });
 
-                let json_name = i18n::msg(meta(ToolId::JsonFormatter).name_id).to_string();
-                if ui
-                    .button(t!("common-open-in", tool = json_name))
-                    .outline()
-                    .small()
-                    .icon(IconName::Braces)
-                    .clicked()
+                if let Some(target) =
+                    w::send_to_menu(ui, &[ToolId::JsonFormatter, ToolId::JsonPath], true)
                 {
-                    *cx.navigate = Some((ToolId::JsonFormatter, dec.payload_json.clone()));
+                    *cx.navigate = Some((target, dec.payload_json.clone()));
                 }
             });
 
@@ -276,7 +270,7 @@ impl JwtTool {
         }
 
         // Verification section
-        w::section(ui, t!("jwt-verify-section"), |ui| {
+        w::group_section(ui, t!("jwt-verify-section"), |ui| {
             if self.verify_status == VerifyStatus::UnsupportedAlgorithm {
                 ui.alert(t!("jwt-sig-unsupported")).warning();
             } else {
@@ -306,7 +300,7 @@ impl JwtTool {
     }
 
     fn ui_encode(&mut self, ui: &mut Ui<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
+        w::group(ui, |ui| {
             w::option_row(
                 ui,
                 IconName::Shield,

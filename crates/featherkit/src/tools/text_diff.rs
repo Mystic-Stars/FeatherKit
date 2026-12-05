@@ -33,46 +33,37 @@ impl TextDiffTool {
 
 impl Tool for TextDiffTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
-            w::option_row(
-                ui,
-                IconName::Compare,
-                t!("diff-granularity"),
-                None::<&str>,
-                |ui| {
-                    let modes = [
-                        (DiffGranularity::Line, t!("diff-line")),
-                        (DiffGranularity::Word, t!("diff-word")),
-                        (DiffGranularity::Char, t!("diff-char")),
-                    ];
-                    if ui.tabs(&mut self.granularity, &modes).changed() {
-                        self.dirty = true;
-                    }
-                },
-            );
-            w::option_row(
-                ui,
-                IconName::Type,
-                t!("diff-ignore-case"),
-                None::<&str>,
-                |ui| {
-                    if ui.switch(&mut self.ignore_case, "").changed() {
-                        self.dirty = true;
-                    }
-                },
-            );
-            w::option_row(
-                ui,
-                IconName::Format,
-                t!("diff-ignore-ws"),
-                None::<&str>,
-                |ui| {
-                    if ui.switch(&mut self.ignore_ws, "").changed() {
-                        self.dirty = true;
-                    }
-                },
-            );
-        });
+        w::toolbar(
+            ui,
+            self,
+            |ui, this| {
+                let modes = [
+                    (DiffGranularity::Line, t!("diff-line")),
+                    (DiffGranularity::Word, t!("diff-word")),
+                    (DiffGranularity::Char, t!("diff-char")),
+                ];
+                if ui.tabs(&mut this.granularity, &modes).changed() {
+                    this.dirty = true;
+                }
+                if ui
+                    .toggle(&mut this.ignore_case, t!("diff-ignore-case"))
+                    .icon(IconName::Type)
+                    .outline()
+                    .changed()
+                {
+                    this.dirty = true;
+                }
+                if ui
+                    .toggle(&mut this.ignore_ws, t!("diff-ignore-ws"))
+                    .icon(IconName::Format)
+                    .outline()
+                    .changed()
+                {
+                    this.dirty = true;
+                }
+            },
+            |_, _| {},
+        );
 
         let wide = ui.available_width() >= 840.0;
         let old_spec = w::IoSpec::new("diff-old")

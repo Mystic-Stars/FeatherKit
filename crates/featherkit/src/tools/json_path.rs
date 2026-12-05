@@ -77,7 +77,7 @@ impl Tool for JsonPathTool {
             .save_name("jsonpath-result.json")
             .filter("JSON", &["json"])
             .allow_swap(false)
-            .reserved_px(320.0);
+            .stats(true);
         let ev = w::io_split(
             ui,
             spec,

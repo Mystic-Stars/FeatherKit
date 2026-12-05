@@ -44,7 +44,7 @@ impl LoremTool {
 
 impl Tool for LoremTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
+        w::group(ui, |ui| {
             w::option_row(
                 ui,
                 IconName::AlignJustify,
@@ -98,9 +98,10 @@ impl Tool for LoremTool {
             }
         });
 
-        let spec = w::IoSpec::new("lorem").save_name("lorem.txt");
-        let rows = w::fill_rows(ui, 420.0);
-        w::output_panel(ui, &spec, t!("common-output"), &self.output, None, rows);
+        let spec = w::IoSpec::new("lorem").save_name("lorem.txt").stats(true);
+        w::fit_rows(ui, "lorem", 1, 6, |ui, rows| {
+            w::output_panel(ui, &spec, t!("common-output"), &self.output, None, rows);
+        });
 
         if self.dirty {
             self.regenerate();

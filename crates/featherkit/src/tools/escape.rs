@@ -55,44 +55,35 @@ impl EscapeTool {
 
 impl Tool for EscapeTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
-            w::option_row(
-                ui,
-                IconName::ArrowLeftRight,
-                t!("common-mode"),
-                None::<&str>,
-                |ui| {
-                    let modes = [
-                        (Action::Escape, t!("escape-action-escape")),
-                        (Action::Unescape, t!("escape-action-unescape")),
-                    ];
-                    if ui.tabs(&mut self.action, &modes).changed() {
-                        self.dirty = true;
-                    }
-                },
-            );
-            w::option_row(
-                ui,
-                IconName::Quote,
-                t!("escape-style"),
-                None::<&str>,
-                |ui| {
+        w::toolbar(
+            ui,
+            self,
+            |ui, this| {
+                let modes = [
+                    (Action::Escape, t!("escape-action-escape")),
+                    (Action::Unescape, t!("escape-action-unescape")),
+                ];
+                if ui.tabs(&mut this.action, &modes).changed() {
+                    this.dirty = true;
+                }
+                w::inline_field(ui, IconName::Quote, t!("escape-style"), |ui| {
                     let styles = [
                         (EscapeStyle::Json, t!("escape-style-json")),
                         (EscapeStyle::CJavaScript, t!("escape-style-cjs")),
                         (EscapeStyle::Unicode, t!("escape-style-unicode")),
                         (EscapeStyle::Sql, t!("escape-style-sql")),
                     ];
-                    if ui.select(&mut self.style, &styles).w(220).changed() {
-                        self.dirty = true;
+                    if ui.select(&mut this.style, &styles).w(200).changed() {
+                        this.dirty = true;
                     }
-                },
-            );
-        });
+                });
+            },
+            |_, _| {},
+        );
 
         let spec = w::IoSpec::new("escape")
             .save_name("escaped.txt")
-            .reserved_px(360.0);
+            .stats(true);
         let ev = w::io_split(
             ui,
             spec,

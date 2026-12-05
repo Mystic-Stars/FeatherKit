@@ -96,7 +96,7 @@ FeatherKit/
 │     ├─ src/
 │     │  ├─ main.rs, lib.rs, app.rs, actions.rs, i18n.rs, settings.rs, theme.rs, registry.rs
 │     │  ├─ shell/            # titlebar, window_chrome, sidebar, header, home, welcome, settings_page, dialogs
-│     │  ├─ widgets/          # accent_picker, page, option_row, io_panel, copy, job, tool_card
+│     │  ├─ widgets/          # accent_picker, page, option_row, io_panel, fit, copy, send_to, job, tool_card
 │     │  └─ tools/            # mod.rs（Tool trait + create()）及各工具模块
 │     └─ tests/
 │        ├─ smoke.rs          # Offscreen 冒烟测试（+ 可选 FEATHERKIT_SCREENSHOTS=1 截图）
@@ -126,7 +126,7 @@ FeatherKit/
 3. **i18n**：在 `locales/en-US/tools.ftl` 与 `locales/zh-CN/tools.ftl` **同时**添加：
    `tool-<key> = 名称`、`    .desc = 一句话描述`，以及工具内部文案 `<key>-xxx`。
 4. **UI**：新建 `crates/featherkit/src/tools/<tool>.rs`，实现 `Tool`；在 `tools::create()` 中加分支。
-   布局优先复用 `widgets` 构件（配置区 `section` + `option_row`，输入/输出区 `io_split`）。
+   布局优先复用 `widgets` 构件（简单选项用 `toolbar` + `inline_field`/`toggle`，多项配置用 `group` + `option_row`，输入/输出区 `io_split`）。
 5. **detect**（可选）：在 `featherkit-core/src/detect.rs` 增加识别规则与测试。
 6. 运行 `.\scripts\check.ps1`；冒烟测试会自动覆盖新工具（它遍历 `TOOLS`）。
 
@@ -190,7 +190,7 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 8. 动态增删的列表项必须 `ui.key(stable_id, |ui| …)`。
 9. 剪贴板只在用户操作时读取（粘贴按钮、启动时一次检测），**禁止每帧读**。
 10. 被借用的字段：先拷贝到局部变量绑定控件，结束后写回。
-11. `textarea` 没有高度 API，只能 `.multiline(rows)`；用 `widgets::io_panel::fill_rows(ui, reserved_px)` 根据窗口高度计算行数。
+11. `textarea` 没有高度 API，只能 `.multiline(rows)`；`io_split` 已自动让文本框填满可视区，自定义布局用 `widgets::fit_rows(ui, key, panels, min, |ui, rows| …)`（按上一帧实测几何收敛行数），不要手写像素预留。
 12. 文本输入无法使用等宽字体；需要等宽展示（如十六进制、对齐表格）时用只读 `ui.text(..).mono().selectable()` 放在 `scroll()` 卡片里。
 13. 文件对话框非阻塞：本帧 `show_file_dialog`，之后某帧 `file_dialog_result` 才返回结果，取消则永远无结果。
 14. `select/tabs/combobox` 的值类型要求 `PartialEq + Clone`；工具内选项枚举一律 `#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]`。
@@ -199,14 +199,20 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 
 ## 8. UI 设计规范（简约 · 现代 · 易用）
 
-- **布局**：默认无边框自定义标题栏（支持在设置中切换回系统边框）+ 左侧可调宽/可折叠侧边栏（展开 208–320，默认 248；折叠 56）+ 右侧内容区（页头 + 可滚动正文，左右内边距 24、区块间距 20、控件间距 8/12）。
+- **布局**：默认无边框自定义标题栏（支持在设置中切换回系统边框）+ 左侧可调宽/可折叠侧边栏（展开 208–320，默认 248；折叠 56；分类可折叠并持久化，收藏过的工具只在“收藏”里高亮）+ 右侧内容区（页头 + 可滚动正文，左右内边距 24、区块间距 20、控件间距 8/12）。主页首屏 = 搜索入口（打开 `Ctrl+K`）+ 检测剪贴板 + 检测横幅 + 收藏/最近 + 分类网格，不重复品牌大标题。
 - **主题**：只用主题 token（`background / surface / muted / border / accent / danger / success / warning …`），
   需要中间色用 `Color::mix`，**禁止硬编码颜色**（唯一例外：`theme.rs` 中的强调色预设与颜色工具预设）。默认 `BaseColor::Zinc`、
   强调色 `Blue`（`#2563EB`）、圆角 `with_radius(8.0)`、字号 14；支持紧凑模式 `compact()`。
-- **层次**：页面标题 `ui.title`；区块标题 `ui.text(..).font_semibold()`；说明文字 `.text_sm().muted()`；
-  卡片 = `bg_surface().bordered().rounded_lg()`，**不用重阴影**（仅在可点击卡片悬浮态使用轻阴影）。
-- **配置项**（`option_row`）：左图标（`muted` 色）+ 标题/描述两行 + 右侧控件，整行为一张浅卡片，多项垂直间距 6。
-- **输入/输出**（`io_split`）：可用宽度 ≥ 840 时左右并排，否则上下堆叠。输入面板【粘贴】【打开文件】【清空】，输出面板【复制】【保存】，按钮用 `.ghost().small().icon(..)` 并配 `tooltip`。
+- **层次**：页头标题 `ui.heading`（工具/设置页头 = 40px 强调色图标块 + 标题 + 一行描述 + 右侧 `toggle` 操作）；
+  区块标题统一 `widgets::block_title`（`text_sm + font_semibold + muted`，输入/输出面板标题同款）；说明文字 `.text_sm().muted()`；
+  卡片 = `bg_surface().bordered().rounded_lg()`，**不用重阴影**（仅在可点击卡片悬浮态使用轻阴影）；**不嵌套边框**（卡片里不再放带框的只读输入框）。
+- **强调色纪律**：每屏最多一个实心 `primary` 主操作（生成、开始使用、检测横幅首选项）；“已收藏/已置顶/当前项”等状态用
+  `ui.toggle(..)` 的按下态或默认 Secondary 按钮表达，不用实心强调色。
+- **配置项**：只有 1–3 个简单选项（模式/缩进/开关）的工具用 `widgets::toolbar`：左侧 `tabs` 分段、`inline_field`（图标+小号标签+控件）、
+  布尔值用 `ui.toggle(..).icon(..).outline()`，描述放 `tooltip`；右侧放状态与 `send_to_menu`（“发送到…”）。选项更多时用
+  `widgets::group` / `group_section`：一张卡片内多行 `option_row`（左图标 + 标题/描述 + 右侧控件），行间自动细分隔线；工具配置组不加“配置”标题。
+- **结果值**（`value_row`）：放进 `group_section`，标签 `text_sm muted` 定宽 + 等宽可选中文本 + 复制图标；空值显示“—”。
+- **输入/输出**（`io_split`）：可用宽度 ≥ 840（`WIDE_BREAKPOINT`）时左右并排，否则上下堆叠，文本框自动填满可视高度。面板标题行固定 28 高：标题 + 状态（`IoSpec::stats/validity` → 有效徽标 + `大小 · 行数`）+ 操作；输入面板【粘贴】【打开文件】【清空】，输出面板【复制】【保存】，按钮用 `.ghost().small().icon(..)` 并配 `tooltip`。
 - **反馈**：错误用 `ui.alert(..).danger()` 紧贴输出区；复制成功用 `ui.toast(..).success()`；耗时操作按钮 `.loading(true)`。
 - **空状态**：无输入时输出区显示占位（placeholder 或 `ui.empty`），不显示错误。
 - **图标**：统一用 `IconName`，每个工具一个固定图标（见 `registry.rs`），同类操作同图标（复制=Copy，粘贴=Clipboard，

@@ -70,51 +70,44 @@ impl Base64TextTool {
 
 impl Tool for Base64TextTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
-            w::option_row(
-                ui,
-                IconName::ArrowLeftRight,
-                t!("base64-mode"),
-                None::<&str>,
-                |ui| {
-                    let modes = [
-                        (Mode::Encode, t!("common-encode")),
-                        (Mode::Decode, t!("common-decode")),
-                    ];
-                    if ui.select(&mut self.mode, &modes).changed() {
-                        self.dirty = true;
-                    }
-                },
-            );
-            w::option_row(
-                ui,
-                IconName::Link,
-                t!("base64-url-safe"),
-                Some(t!("base64-url-safe-desc")),
-                |ui| {
-                    if ui.switch(&mut self.url_safe, "").changed() {
-                        self.dirty = true;
-                    }
-                },
-            );
-            if self.mode == Mode::Encode {
-                w::option_row(
-                    ui,
-                    IconName::Minus,
-                    t!("base64-no-pad"),
-                    Some(t!("base64-no-pad-desc")),
-                    |ui| {
-                        if ui.switch(&mut self.no_pad, "").changed() {
-                            self.dirty = true;
-                        }
-                    },
-                );
-            }
-        });
+        w::toolbar(
+            ui,
+            self,
+            |ui, this| {
+                let modes = [
+                    (Mode::Encode, t!("common-encode")),
+                    (Mode::Decode, t!("common-decode")),
+                ];
+                if ui.tabs(&mut this.mode, &modes).changed() {
+                    this.dirty = true;
+                }
+                if ui
+                    .toggle(&mut this.url_safe, t!("base64-url-safe"))
+                    .icon(IconName::Link)
+                    .outline()
+                    .tooltip(t!("base64-url-safe-desc"))
+                    .changed()
+                {
+                    this.dirty = true;
+                }
+                if this.mode == Mode::Encode
+                    && ui
+                        .toggle(&mut this.no_pad, t!("base64-no-pad"))
+                        .icon(IconName::Minus)
+                        .outline()
+                        .tooltip(t!("base64-no-pad-desc"))
+                        .changed()
+                {
+                    this.dirty = true;
+                }
+            },
+            |_, _| {},
+        );
 
         let spec = w::IoSpec::new("base64-text")
             .save_name("base64.txt")
-            .reserved_px(380.0);
+            .stats(true)
+            .validity(self.mode == Mode::Decode);
         let ev = w::io_split(
             ui,
             spec,
@@ -135,11 +128,6 @@ impl Tool for Base64TextTool {
             ui.alert(t!("base64-binary-notice", bytes = byte_len))
                 .warning();
             w::mono_view(ui, hex, 200.0);
-        }
-
-        if !self.input.is_empty() {
-            let valid = Some(self.error.is_none());
-            w::status_badges(ui, valid, &self.output);
         }
 
         if self.dirty {

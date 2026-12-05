@@ -81,7 +81,7 @@ impl Tool for QrTool {
             }
         }
 
-        w::section(ui, t!("common-config"), |ui| {
+        w::group(ui, |ui| {
             w::option_row(ui, IconName::Shield, t!("qr-ec"), None::<&str>, |ui| {
                 let levels = [
                     (QrEcLevel::Low, t!("qr-ec-l")),

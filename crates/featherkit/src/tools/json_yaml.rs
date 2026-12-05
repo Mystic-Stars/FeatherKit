@@ -4,6 +4,7 @@ use cpui::{IconName, Ui, t};
 use featherkit_core::convert::json_yaml::{json_to_yaml, yaml_to_json};
 use featherkit_core::format::json::JsonIndent;
 
+use crate::registry::ToolId;
 use crate::tools::{Tool, ToolCx};
 use crate::widgets as w;
 
@@ -75,7 +76,7 @@ impl JsonYamlTool {
 }
 
 impl Tool for JsonYamlTool {
-    fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
+    fn ui(&mut self, ui: &mut Ui<'_>, cx: &mut ToolCx<'_>) {
         if let Some(res) = self.job.poll() {
             match res {
                 Ok(out) => {
@@ -89,40 +90,42 @@ impl Tool for JsonYamlTool {
             }
         }
 
-        w::section(ui, t!("common-config"), |ui| {
-            w::option_row(
-                ui,
-                IconName::ArrowLeftRight,
-                t!("json-yaml-direction"),
-                None::<&str>,
-                |ui| {
-                    let dirs = [
-                        (Direction::JsonToYaml, t!("json-yaml-j2y")),
-                        (Direction::YamlToJson, t!("json-yaml-y2j")),
-                    ];
-                    if ui.tabs(&mut self.direction, &dirs).changed() {
-                        self.dirty = true;
-                    }
-                },
-            );
-            if self.direction == Direction::YamlToJson {
-                w::option_row(
-                    ui,
-                    IconName::Indent,
-                    t!("json-yaml-json-indent"),
-                    None::<&str>,
-                    |ui| {
+        w::toolbar(
+            ui,
+            self,
+            |ui, this| {
+                let dirs = [
+                    (Direction::JsonToYaml, t!("json-yaml-j2y")),
+                    (Direction::YamlToJson, t!("json-yaml-y2j")),
+                ];
+                if ui.tabs(&mut this.direction, &dirs).changed() {
+                    this.dirty = true;
+                }
+                if this.direction == Direction::YamlToJson {
+                    w::inline_field(ui, IconName::Indent, t!("json-yaml-json-indent"), |ui| {
                         let indents = [
                             (JsonIndent::TwoSpaces, t!("common-indent-2")),
                             (JsonIndent::FourSpaces, t!("common-indent-4")),
                         ];
-                        if ui.select(&mut self.json_indent, &indents).w(150).changed() {
-                            self.dirty = true;
+                        if ui.select(&mut this.json_indent, &indents).w(130).changed() {
+                            this.dirty = true;
                         }
-                    },
-                );
-            }
-        });
+                    });
+                }
+            },
+            |ui, this| {
+                if this.job.running() {
+                    ui.spinner();
+                }
+                let valid_json = !this.output.is_empty() && this.error.is_none();
+                if this.direction == Direction::YamlToJson
+                    && let Some(target) =
+                        w::send_to_menu(ui, &[ToolId::JsonFormatter, ToolId::JsonPath], valid_json)
+                {
+                    *cx.navigate = Some((target, this.output.clone()));
+                }
+            },
+        );
 
         let save_name = match self.direction {
             Direction::JsonToYaml => "converted.yaml",
@@ -131,7 +134,8 @@ impl Tool for JsonYamlTool {
         let spec = w::IoSpec::new("json-yaml")
             .save_name(save_name)
             .filter("JSON / YAML", &["json", "yaml", "yml"])
-            .reserved_px(360.0);
+            .stats(true)
+            .validity(true);
 
         let ev = w::io_split(
             ui,
@@ -147,12 +151,6 @@ impl Tool for JsonYamlTool {
             std::mem::swap(&mut self.input, &mut self.output);
             self.direction = self.direction.flip();
             self.dirty = true;
-        }
-
-        if self.job.running() {
-            ui.spinner();
-        } else if !self.input.is_empty() {
-            w::status_badges(ui, Some(self.error.is_none()), &self.output);
         }
 
         if self.dirty {

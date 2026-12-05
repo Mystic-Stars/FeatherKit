@@ -2,6 +2,17 @@
 
 All notable changes to FeatherKit are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **UI refresh** (native CPUI components only): tool options move into a compact toolbar (segmented tabs, inline fields, toggle buttons) or a single grouped card with hairline separators instead of one card per option; result values render as flat monospace rows without nested borders.
+- Input/output text areas now fill the visible tool area automatically (measured layout instead of hand-tuned pixel reserves); output headers show validity, size and line count inline.
+- Shared "Send to…" menu for cross-tool hand-off (JSON Formatter, JSON ↔ YAML, JWT Debugger).
+- Tool header uses toggle buttons for favorite/pin; the collapsed sidebar rail marks the current page with a neutral selected style.
+- Sidebar categories are foldable (persisted); favorited tools highlight only once.
+- Home page opens with a large search entry and clipboard detection instead of a duplicate brand title; section captions show tool counts.
+- Settings page uses grouped cards per section.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added

@@ -1,19 +1,26 @@
-//! Input/Output split panels, dynamic textarea sizing, and monospace read-only view.
+//! Input/Output split panels, viewport-fitted textarea sizing, and monospace read-only view.
 
 use std::fmt::Display;
 use std::fs;
 
 use cpui::{FileDialog, IconName, Ui, t};
 
-use crate::widgets::page::format_byte_size;
+use crate::widgets::fit::fit_rows;
+use crate::widgets::page::{block_title, format_byte_size};
 
 /// Threshold above which read-only textarea preview is truncated to keep frames fast.
 const PREVIEW_MAX_BYTES: usize = 64 * 1024;
+/// Height of every panel header row, so side-by-side panels and the swap button line up.
+const PANEL_HEADER_H: f32 = 28.0;
+/// Gap between a panel header and its body.
+const PANEL_GAP: f32 = 6.0;
+/// Width from which input and output sit side by side.
+pub const WIDE_BREAKPOINT: f32 = 840.0;
 
 /// Configuration for [`io_split`], [`input_panel`], and [`output_panel`].
 #[derive(Debug, Clone, Copy)]
 pub struct IoSpec<'a> {
-    /// Unique tool key used to namespace file dialog IDs.
+    /// Unique tool key used to namespace file dialog IDs and remembered layout.
     pub key: &'a str,
     /// Optional custom save file name (e.g. `"output.json"`).
     pub save_name: &'a str,
@@ -25,8 +32,10 @@ pub struct IoSpec<'a> {
     pub allow_open: bool,
     /// Whether to show the save-file button on the output toolbar.
     pub allow_save: bool,
-    /// Vertical space reserved for header & options when computing textarea rows.
-    pub reserved_px: f32,
+    /// Whether the output header shows byte size and line count.
+    pub stats: bool,
+    /// Whether the output header shows a valid / invalid badge.
+    pub validity: bool,
 }
 
 impl<'a> IoSpec<'a> {
@@ -39,7 +48,8 @@ impl<'a> IoSpec<'a> {
             allow_swap: true,
             allow_open: true,
             allow_save: true,
-            reserved_px: 340.0,
+            stats: false,
+            validity: false,
         }
     }
 
@@ -68,8 +78,15 @@ impl<'a> IoSpec<'a> {
         self
     }
 
-    pub const fn reserved_px(mut self, px: f32) -> Self {
-        self.reserved_px = px;
+    /// Shows byte size and line count of the output in its header.
+    pub const fn stats(mut self, show: bool) -> Self {
+        self.stats = show;
+        self
+    }
+
+    /// Shows a valid / invalid badge in the output header (invalid while an error is shown).
+    pub const fn validity(mut self, show: bool) -> Self {
+        self.validity = show;
         self
     }
 }
@@ -83,13 +100,50 @@ pub struct IoEvents {
     pub swap: bool,
 }
 
-/// Computes an appropriate multiline textarea row count from the current window height.
-pub fn fill_rows(ui: &Ui<'_>, reserved_px: f32) -> u32 {
-    let (_, win_h) = ui.window_size();
-    let font_size = ui.theme().font_size.max(12.0);
-    let line_h = font_size * 1.48;
-    let avail = (win_h - reserved_px).max(line_h * 6.0);
-    ((avail / line_h) as u32).clamp(6, 48)
+/// Renders a fixed-height panel header row: block title, optional inline status, then actions.
+pub fn panel_header(
+    ui: &mut Ui<'_>,
+    title: impl Display,
+    status: impl FnOnce(&mut Ui<'_>),
+    actions: impl FnOnce(&mut Ui<'_>),
+) {
+    ui.row()
+        .w_fill()
+        .h(PANEL_HEADER_H)
+        .items_center()
+        .gap(8)
+        .children(|ui| {
+            block_title(ui, title);
+            ui.row().w_fill().gap(6).items_center().children(status);
+            ui.row().gap(2).items_center().children(actions);
+        });
+}
+
+/// Renders compact inline output status: optional validity badge, then `size · lines`.
+pub fn status_line(ui: &mut Ui<'_>, valid: Option<bool>, text: Option<&str>) {
+    match valid {
+        Some(true) => {
+            ui.badge(t!("common-valid")).success().icon(IconName::Check);
+        }
+        Some(false) => {
+            ui.badge(t!("common-invalid"))
+                .danger()
+                .icon(IconName::Error);
+        }
+        None => {}
+    }
+    if let Some(text) = text.filter(|s| !s.is_empty()) {
+        let size = format_byte_size(text.len());
+        let lines = text.lines().count();
+        ui.text(format_args!(
+            "{} · {}",
+            t!("common-bytes", size = size),
+            t!("common-lines", count = lines)
+        ))
+        .text_sm()
+        .muted()
+        .truncate();
+    }
 }
 
 /// Renders an editable input panel with Paste, Open File, and Clear toolbar buttons.
@@ -119,52 +173,55 @@ pub fn input_panel(
         }
     }
 
-    ui.column().w_fill().gap(6).children(|ui| {
-        ui.row().w_fill().items_center().gap(4).children(|ui| {
-            ui.text(title).font_semibold();
-            ui.spacer();
-            if ui
-                .button(t!("common-paste"))
-                .ghost()
-                .small()
-                .icon(IconName::Clipboard)
-                .tooltip(t!("common-paste"))
-                .clicked()
-                && let Some(clip) = ui.clipboard_text()
-            {
-                *value = clip;
-                changed = true;
-            }
-            if spec.allow_open
-                && ui
-                    .button(t!("common-open-file"))
+    ui.column().w_fill().gap(PANEL_GAP).children(|ui| {
+        panel_header(
+            ui,
+            title,
+            |_| {},
+            |ui| {
+                if ui
+                    .button(t!("common-paste"))
                     .ghost()
                     .small()
-                    .icon(IconName::FileOpen)
-                    .icon_only()
-                    .tooltip(t!("common-open-file"))
+                    .icon(IconName::Clipboard)
+                    .tooltip(t!("common-paste"))
                     .clicked()
-            {
-                let mut dialog = FileDialog::open_file();
-                if let Some((name, exts)) = spec.filter {
-                    dialog = dialog.filter(name, exts);
+                    && let Some(clip) = ui.clipboard_text()
+                {
+                    *value = clip;
+                    changed = true;
                 }
-                ui.show_file_dialog(open_key, dialog);
-            }
-            if ui
-                .button(t!("common-clear"))
-                .ghost()
-                .small()
-                .icon(IconName::Eraser)
-                .icon_only()
-                .tooltip(t!("common-clear"))
-                .disabled(value.is_empty())
-                .clicked()
-            {
-                value.clear();
-                changed = true;
-            }
-        });
+                if spec.allow_open
+                    && ui
+                        .button(t!("common-open-file"))
+                        .ghost()
+                        .small()
+                        .icon(IconName::FileOpen)
+                        .icon_only()
+                        .tooltip(t!("common-open-file"))
+                        .clicked()
+                {
+                    let mut dialog = FileDialog::open_file();
+                    if let Some((name, exts)) = spec.filter {
+                        dialog = dialog.filter(name, exts);
+                    }
+                    ui.show_file_dialog(open_key, dialog);
+                }
+                if ui
+                    .button(t!("common-clear"))
+                    .ghost()
+                    .small()
+                    .icon(IconName::Eraser)
+                    .icon_only()
+                    .tooltip(t!("common-clear"))
+                    .disabled(value.is_empty())
+                    .clicked()
+                {
+                    value.clear();
+                    changed = true;
+                }
+            },
+        );
         if ui
             .textarea(value)
             .multiline(rows)
@@ -178,7 +235,8 @@ pub fn input_panel(
     changed
 }
 
-/// Renders a read-only output panel with Copy and Save buttons, preview truncation, and error alert.
+/// Renders a read-only output panel with Copy and Save buttons, inline status, preview
+/// truncation, and an error alert.
 pub fn output_panel(
     ui: &mut Ui<'_>,
     spec: &IoSpec<'_>,
@@ -204,41 +262,47 @@ pub fn output_panel(
     }
 
     let (mut preview, truncated) = preview_slice(output);
+    let has_result = !output.is_empty() || error.is_some();
+    let valid = (spec.validity && has_result).then_some(error.is_none());
+    let stats = spec.stats.then_some(output);
 
-    ui.column().w_fill().gap(6).children(|ui| {
-        ui.row().w_fill().items_center().gap(4).children(|ui| {
-            ui.text(title).font_semibold();
-            ui.spacer();
-            if ui
-                .button(t!("common-copy"))
-                .ghost()
-                .small()
-                .icon(IconName::Copy)
-                .tooltip(t!("common-copy"))
-                .disabled(output.is_empty())
-                .clicked()
-            {
-                ui.copy_text(output);
-                ui.toast(t!("common-copied")).success();
-            }
-            if spec.allow_save
-                && ui
-                    .button(t!("common-save"))
+    ui.column().w_fill().gap(PANEL_GAP).children(|ui| {
+        panel_header(
+            ui,
+            title,
+            |ui| status_line(ui, valid, stats),
+            |ui| {
+                if ui
+                    .button(t!("common-copy"))
                     .ghost()
                     .small()
-                    .icon(IconName::Save)
-                    .icon_only()
-                    .tooltip(t!("common-save"))
+                    .icon(IconName::Copy)
+                    .tooltip(t!("common-copy"))
                     .disabled(output.is_empty())
                     .clicked()
-            {
-                let mut dialog = FileDialog::save_file().file_name(spec.save_name);
-                if let Some((name, exts)) = spec.filter {
-                    dialog = dialog.filter(name, exts);
+                {
+                    ui.copy_text(output);
+                    ui.toast(t!("common-copied")).success();
                 }
-                ui.show_file_dialog(save_key, dialog);
-            }
-        });
+                if spec.allow_save
+                    && ui
+                        .button(t!("common-save"))
+                        .ghost()
+                        .small()
+                        .icon(IconName::Save)
+                        .icon_only()
+                        .tooltip(t!("common-save"))
+                        .disabled(output.is_empty())
+                        .clicked()
+                {
+                    let mut dialog = FileDialog::save_file().file_name(spec.save_name);
+                    if let Some((name, exts)) = spec.filter {
+                        dialog = dialog.filter(name, exts);
+                    }
+                    ui.show_file_dialog(save_key, dialog);
+                }
+            },
+        );
         ui.textarea(&mut preview)
             .multiline(rows)
             .read_only()
@@ -252,7 +316,8 @@ pub fn output_panel(
     });
 }
 
-/// Responsive side-by-side (width >= 840) or stacked (< 840) Input / Output editor split.
+/// Responsive side-by-side (wide) or stacked (narrow) Input / Output editor split whose text
+/// areas grow to fill the visible tool area.
 pub fn io_split(
     ui: &mut Ui<'_>,
     spec: IoSpec<'_>,
@@ -261,61 +326,60 @@ pub fn io_split(
     error: Option<&str>,
 ) -> IoEvents {
     let mut ev = IoEvents::default();
-    let wide = ui.available_width() >= 840.0;
-    let rows = if wide {
-        fill_rows(ui, spec.reserved_px)
-    } else {
-        (fill_rows(ui, spec.reserved_px) / 2).clamp(6, 18)
-    };
+    let wide = ui.available_width() >= WIDE_BREAKPOINT;
+    let panels = if wide { 1 } else { 2 };
 
-    if wide {
-        ui.row().w_fill().gap(12).items_start().children(|ui| {
-            ui.column().w_fill().children(|ui| {
-                ev.input_changed = input_panel(ui, &spec, t!("common-input"), input, rows);
-            });
-            if spec.allow_swap {
-                ui.column().pt(34).children(|ui| {
-                    if ui
-                        .button(t!("common-swap"))
-                        .outline()
-                        .small()
-                        .icon(IconName::ArrowLeftRight)
-                        .icon_only()
-                        .tooltip(t!("common-swap"))
-                        .disabled(output.is_empty())
-                        .clicked()
-                    {
-                        ev.swap = true;
+    fit_rows(
+        ui,
+        spec.key,
+        panels,
+        if wide { 8 } else { 5 },
+        |ui, rows| {
+            if wide {
+                ui.row().w_fill().gap(12).items_start().children(|ui| {
+                    ui.column().w_fill().children(|ui| {
+                        ev.input_changed = input_panel(ui, &spec, t!("common-input"), input, rows);
+                    });
+                    if spec.allow_swap {
+                        ui.column()
+                            .pt(PANEL_HEADER_H + PANEL_GAP)
+                            .children(|ui| swap_button(ui, output, true, &mut ev));
                     }
+                    ui.column().w_fill().children(|ui| {
+                        output_panel(ui, &spec, t!("common-output"), output, error, rows);
+                    });
+                });
+            } else {
+                ui.column().w_fill().gap(8).children(|ui| {
+                    ev.input_changed = input_panel(ui, &spec, t!("common-input"), input, rows);
+                    if spec.allow_swap {
+                        ui.row()
+                            .w_fill()
+                            .justify_center()
+                            .children(|ui| swap_button(ui, output, false, &mut ev));
+                    }
+                    output_panel(ui, &spec, t!("common-output"), output, error, rows);
                 });
             }
-            ui.column().w_fill().children(|ui| {
-                output_panel(ui, &spec, t!("common-output"), output, error, rows);
-            });
-        });
-    } else {
-        ui.column().w_fill().gap(12).children(|ui| {
-            ev.input_changed = input_panel(ui, &spec, t!("common-input"), input, rows);
-            if spec.allow_swap {
-                ui.row().w_fill().justify_center().children(|ui| {
-                    if ui
-                        .button(t!("common-swap"))
-                        .outline()
-                        .small()
-                        .icon(IconName::ArrowLeftRight)
-                        .tooltip(t!("common-swap"))
-                        .disabled(output.is_empty())
-                        .clicked()
-                    {
-                        ev.swap = true;
-                    }
-                });
-            }
-            output_panel(ui, &spec, t!("common-output"), output, error, rows);
-        });
-    }
+        },
+    );
 
     ev
+}
+
+fn swap_button(ui: &mut Ui<'_>, output: &str, icon_only: bool, ev: &mut IoEvents) {
+    if ui
+        .button(t!("common-swap"))
+        .outline()
+        .small()
+        .icon(IconName::ArrowLeftRight)
+        .when(icon_only, |b| b.icon_only())
+        .tooltip(t!("common-swap"))
+        .disabled(output.is_empty())
+        .clicked()
+    {
+        ev.swap = true;
+    }
 }
 
 /// Renders selectable monospaced text inside a bordered scrollable surface card.
@@ -330,29 +394,6 @@ pub fn mono_view(ui: &mut Ui<'_>, text: &str, height: f32) {
         .children(|ui| {
             ui.text(text).mono().text_sm().selectable();
         });
-}
-
-/// Renders compact status badges showing validity, byte size, and line count.
-pub fn status_badges(ui: &mut Ui<'_>, valid: Option<bool>, text: &str) {
-    let lines = if text.is_empty() {
-        0
-    } else {
-        text.lines().count()
-    };
-    let size = format_byte_size(text.len());
-    ui.row().w_fill().gap(8).items_center().children(|ui| {
-        if let Some(is_valid) = valid {
-            if is_valid {
-                ui.badge(t!("common-valid")).success().icon(IconName::Check);
-            } else {
-                ui.badge(t!("common-invalid"))
-                    .danger()
-                    .icon(IconName::Error);
-            }
-        }
-        ui.badge(t!("common-bytes", size = size));
-        ui.badge(t!("common-lines", count = lines));
-    });
 }
 
 fn preview_slice(full: &str) -> (String, bool) {

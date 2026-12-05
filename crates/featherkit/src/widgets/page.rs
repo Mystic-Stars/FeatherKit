@@ -1,14 +1,103 @@
-//! Page layout helpers (sections and human-readable byte formatting).
+//! Page layout primitives: block titles, grouped list cards, inline tool bars, and byte formatting.
 
+use std::cell::Cell;
 use std::fmt::Display;
 
-use cpui::Ui;
+use cpui::{IconName, Ui};
 
-/// Renders a labeled vertical section with consistent spacing.
+thread_local! {
+    /// Number of rows already placed in the innermost open [`group`], or `None` outside one.
+    static GROUP_ROWS: Cell<Option<usize>> = const { Cell::new(None) };
+}
+
+/// Renders the small semibold muted caption used above every content block.
+pub fn block_title(ui: &mut Ui<'_>, title: impl Display) {
+    ui.text(title).text_sm().font_semibold().muted().truncate();
+}
+
+/// Renders a titled vertical block with consistent spacing (free-form content).
 pub fn section(ui: &mut Ui<'_>, title: impl Display, body: impl FnOnce(&mut Ui<'_>)) {
     ui.column().w_fill().gap(8).children(|ui| {
-        ui.text(title).font_semibold();
-        ui.column().w_fill().gap(6).children(body);
+        block_title(ui, title);
+        ui.column().w_fill().gap(8).children(body);
+    });
+}
+
+/// Renders one surface card holding a list of rows separated by hairlines.
+///
+/// [`option_row`](crate::widgets::option_row) and [`value_row`](crate::widgets::value_row)
+/// declared inside render flat and insert the separators themselves.
+pub fn group(ui: &mut Ui<'_>, body: impl FnOnce(&mut Ui<'_>)) {
+    ui.column()
+        .w_fill()
+        .bg_surface()
+        .bordered()
+        .rounded_lg()
+        .children(|ui| {
+            let outer = GROUP_ROWS.with(|c| c.replace(Some(0)));
+            body(ui);
+            GROUP_ROWS.with(|c| c.set(outer));
+        });
+}
+
+/// Renders a titled [`group`].
+pub fn group_section(ui: &mut Ui<'_>, title: impl Display, body: impl FnOnce(&mut Ui<'_>)) {
+    ui.column().w_fill().gap(8).children(|ui| {
+        block_title(ui, title);
+        group(ui, body);
+    });
+}
+
+/// Called by group-aware rows before rendering. Returns `true` when the row sits inside a
+/// [`group`] (and has already drawn its leading separator), `false` for a standalone row.
+pub(crate) fn enter_group_row(ui: &mut Ui<'_>) -> bool {
+    match GROUP_ROWS.with(Cell::get) {
+        Some(n) => {
+            if n > 0 {
+                ui.separator();
+            }
+            GROUP_ROWS.with(|c| c.set(Some(n + 1)));
+            true
+        }
+        None => false,
+    }
+}
+
+/// Renders a compact tool bar: wrapping option controls on the left, actions on the right.
+///
+/// `state` is handed to both closures so they can share mutable tool state.
+pub fn toolbar<S: ?Sized>(
+    ui: &mut Ui<'_>,
+    state: &mut S,
+    left: impl FnOnce(&mut Ui<'_>, &mut S),
+    right: impl FnOnce(&mut Ui<'_>, &mut S),
+) {
+    ui.row().w_fill().gap(12).items_center().children(|ui| {
+        ui.flow()
+            .w_fill()
+            .gap_x(16)
+            .gap_y(8)
+            .items_center()
+            .children(|ui| left(ui, state));
+        ui.row()
+            .gap(8)
+            .items_center()
+            .children(|ui| right(ui, state));
+    });
+}
+
+/// Renders an inline `icon + label + control` pair for use inside a [`toolbar`].
+pub fn inline_field(
+    ui: &mut Ui<'_>,
+    icon: IconName,
+    label: impl Display,
+    control: impl FnOnce(&mut Ui<'_>),
+) {
+    let muted = ui.theme().muted_foreground;
+    ui.row().gap(8).items_center().children(|ui| {
+        ui.icon(icon).size(15).text_color(muted);
+        ui.text(label).text_sm().muted();
+        control(ui);
     });
 }
 

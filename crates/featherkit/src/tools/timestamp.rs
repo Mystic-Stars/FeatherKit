@@ -105,7 +105,7 @@ impl Tool for TimestampTool {
             .map(|(i, &name)| (i, name))
             .collect();
 
-        w::section(ui, t!("common-config"), |ui| {
+        w::group(ui, |ui| {
             w::option_row(ui, IconName::Clock, t!("ts-unit"), None::<&str>, |ui| {
                 let units = [
                     (TimestampUnit::Auto, t!("ts-unit-auto")),
@@ -141,7 +141,7 @@ impl Tool for TimestampTool {
             });
         });
 
-        w::section(ui, t!("common-input"), |ui| {
+        w::group_section(ui, t!("common-input"), |ui| {
             w::option_row(
                 ui,
                 IconName::Hash,
@@ -184,7 +184,7 @@ impl Tool for TimestampTool {
         if let Some(ref err) = self.error {
             ui.alert(err).title(t!("common-error")).danger();
         } else if let Some(ref b) = self.breakdown {
-            w::section(ui, t!("common-output"), |ui| {
+            w::group_section(ui, t!("common-output"), |ui| {
                 w::value_row(ui, t!("ts-out-local"), &b.local);
                 w::value_row(ui, t!("ts-out-selected-tz"), &b.selected_tz);
                 w::value_row(ui, t!("ts-out-utc-iso"), &b.utc_iso);

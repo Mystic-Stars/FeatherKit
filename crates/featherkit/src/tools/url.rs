@@ -60,43 +60,32 @@ impl UrlTool {
 
 impl Tool for UrlTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
-            w::option_row(
-                ui,
-                IconName::ArrowLeftRight,
-                t!("common-mode"),
-                None::<&str>,
-                |ui| {
-                    let dirs = [
-                        (Direction::Encode, t!("common-encode")),
-                        (Direction::Decode, t!("common-decode")),
-                    ];
-                    if ui.tabs(&mut self.direction, &dirs).changed() {
-                        self.dirty = true;
-                    }
-                },
-            );
-            w::option_row(
-                ui,
-                IconName::Link,
-                t!("url-mode-component"),
-                None::<&str>,
-                |ui| {
+        w::toolbar(
+            ui,
+            self,
+            |ui, this| {
+                let dirs = [
+                    (Direction::Encode, t!("common-encode")),
+                    (Direction::Decode, t!("common-decode")),
+                ];
+                if ui.tabs(&mut this.direction, &dirs).changed() {
+                    this.dirty = true;
+                }
+                w::inline_field(ui, IconName::Link, t!("common-mode"), |ui| {
                     let modes = [
                         (UrlMode::Component, t!("url-mode-component")),
                         (UrlMode::FullUri, t!("url-mode-full")),
                         (UrlMode::Form, t!("url-mode-form")),
                     ];
-                    if ui.select(&mut self.mode, &modes).w(240).changed() {
-                        self.dirty = true;
+                    if ui.select(&mut this.mode, &modes).w(280).changed() {
+                        this.dirty = true;
                     }
-                },
-            );
-        });
+                });
+            },
+            |_, _| {},
+        );
 
-        let spec = w::IoSpec::new("url")
-            .save_name("url.txt")
-            .reserved_px(420.0);
+        let spec = w::IoSpec::new("url").save_name("url.txt").stats(true);
         let ev = w::io_split(
             ui,
             spec,

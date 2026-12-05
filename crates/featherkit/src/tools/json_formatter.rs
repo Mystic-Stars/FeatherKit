@@ -5,8 +5,7 @@ use featherkit_core::format::json::{
     JsonIndent, JsonNodeKind, JsonOptions, JsonTreeNode, build_json_tree, format_json, parse_json,
 };
 
-use crate::i18n;
-use crate::registry::{ToolId, meta};
+use crate::registry::ToolId;
 use crate::tools::{Tool, ToolCx};
 use crate::widgets as w;
 
@@ -140,91 +139,61 @@ impl Tool for JsonFormatterTool {
             self.apply_result(res);
         }
 
-        w::section(ui, t!("common-config"), |ui| {
-            w::option_row(
-                ui,
-                IconName::Indent,
-                t!("common-indent"),
-                None::<&str>,
-                |ui| {
+        let has_valid = !self.output.is_empty() && self.error.is_none();
+        w::toolbar(
+            ui,
+            self,
+            |ui, this| {
+                w::inline_field(ui, IconName::Indent, t!("common-indent"), |ui| {
                     let opts = [
                         (JsonIndent::TwoSpaces, t!("common-indent-2")),
                         (JsonIndent::FourSpaces, t!("common-indent-4")),
                         (JsonIndent::Tab, t!("common-indent-tab")),
                         (JsonIndent::Minify, t!("common-indent-minify")),
                     ];
-                    if ui.select(&mut self.indent, &opts).w(150).changed() {
-                        self.dirty = true;
+                    if ui.select(&mut this.indent, &opts).w(130).changed() {
+                        this.dirty = true;
                     }
-                },
-            );
-            w::option_row(
-                ui,
-                IconName::Sort,
-                t!("json-sort-keys"),
-                Some(t!("json-sort-keys-desc")),
-                |ui| {
-                    if ui.switch(&mut self.sort_keys, "").changed() {
-                        self.dirty = true;
-                    }
-                },
-            );
-        });
-
-        // View tabs + cross-tool shortcuts
-        ui.row()
-            .w_fill()
-            .items_center()
-            .justify_between()
-            .gap(12)
-            .children(|ui| {
+                });
+                if ui
+                    .toggle(&mut this.sort_keys, t!("json-sort-keys"))
+                    .icon(IconName::Sort)
+                    .outline()
+                    .tooltip(t!("json-sort-keys-desc"))
+                    .changed()
+                {
+                    this.dirty = true;
+                }
+            },
+            |ui, this| {
+                if this.job.running() {
+                    ui.spinner();
+                }
                 let tabs = [
                     (ViewMode::Text, t!("json-view-text")),
                     (ViewMode::Tree, t!("json-view-tree")),
                 ];
-                if ui.tabs(&mut self.view, &tabs).line().changed()
-                    && self.view == ViewMode::Tree
-                    && self.tree.is_none()
-                    && !self.input.is_empty()
+                if ui.tabs(&mut this.view, &tabs).changed()
+                    && this.view == ViewMode::Tree
+                    && this.tree.is_none()
+                    && !this.input.is_empty()
                 {
-                    self.dirty = true;
+                    this.dirty = true;
                 }
-
-                ui.row().gap(8).items_center().children(|ui| {
-                    if self.job.running() {
-                        ui.spinner();
-                    }
-                    let has_valid = !self.output.is_empty() && self.error.is_none();
-                    let jsonpath_name = i18n::msg(meta(ToolId::JsonPath).name_id).to_string();
-                    if ui
-                        .button(t!("common-open-in", tool = jsonpath_name))
-                        .outline()
-                        .small()
-                        .icon(IconName::Filter)
-                        .disabled(!has_valid)
-                        .clicked()
-                    {
-                        *cx.navigate = Some((ToolId::JsonPath, self.output.clone()));
-                    }
-                    let yaml_name = i18n::msg(meta(ToolId::JsonYaml).name_id).to_string();
-                    if ui
-                        .button(t!("common-open-in", tool = yaml_name))
-                        .outline()
-                        .small()
-                        .icon(IconName::ArrowLeftRight)
-                        .disabled(!has_valid)
-                        .clicked()
-                    {
-                        *cx.navigate = Some((ToolId::JsonYaml, self.output.clone()));
-                    }
-                });
-            });
+                if let Some(target) =
+                    w::send_to_menu(ui, &[ToolId::JsonPath, ToolId::JsonYaml], has_valid)
+                {
+                    *cx.navigate = Some((target, this.output.clone()));
+                }
+            },
+        );
 
         let spec = w::IoSpec::new("json-formatter")
             .save_name("formatted.json")
             .filter("JSON", &["json"])
             .allow_swap(false)
-            .reserved_px(400.0);
+            .stats(true)
+            .validity(true);
 
         match self.view {
             ViewMode::Text => {
@@ -240,35 +209,36 @@ impl Tool for JsonFormatterTool {
                 }
             }
             ViewMode::Tree => {
-                let wide = ui.available_width() >= 840.0;
-                let rows = if wide {
-                    w::fill_rows(ui, 400.0)
-                } else {
-                    (w::fill_rows(ui, 400.0) / 2).clamp(6, 16)
-                };
-                let tree_h = (rows as f32 * ui.theme().font_size * 1.48).max(220.0);
+                let wide = ui.available_width() >= w::WIDE_BREAKPOINT;
+                let advance = w::row_advance(ui);
+                let valid = (!self.input.trim().is_empty()).then_some(self.error.is_none());
                 let mut input_changed = false;
 
                 let draw_tree = |ui: &mut Ui<'_>,
                                  tree: &Option<(JsonTreeNode, bool)>,
                                  selected: &mut Option<usize>,
-                                 error: Option<&str>| {
+                                 error: Option<&str>,
+                                 tree_h: f32| {
                     ui.column().w_fill().gap(6).children(|ui| {
-                        ui.row()
-                            .w_fill()
-                            .h(24)
-                            .items_center()
-                            .gap(8)
-                            .children(|ui| {
-                                ui.text(t!("json-view-tree")).font_semibold();
-                                ui.spacer();
-                                if let (Some((root, _)), Some(sel)) = (tree, *selected)
-                                    && let Some(path) = find_node_path(root, sel)
-                                {
+                        let path = match (tree, *selected) {
+                            (Some((root, _)), Some(sel)) => find_node_path(root, sel),
+                            _ => None,
+                        };
+                        w::panel_header(
+                            ui,
+                            t!("json-view-tree"),
+                            |ui| {
+                                w::status_line(ui, valid, None);
+                                if let Some(path) = path {
                                     ui.badge(path);
+                                }
+                            },
+                            |ui| {
+                                if let Some(path) = path {
                                     w::copy_icon_button(ui, path);
                                 }
-                            });
+                            },
+                        );
                         if let Some((root, truncated)) = tree {
                             if *truncated {
                                 ui.alert(t!("json-tree-truncated", limit = MAX_TREE_NODES))
@@ -303,9 +273,32 @@ impl Tool for JsonFormatterTool {
                     });
                 };
 
-                if wide {
-                    ui.row().w_fill().gap(12).items_start().children(|ui| {
-                        ui.column().w_fill().children(|ui| {
+                let panels = if wide { 1 } else { 2 };
+                w::fit_rows(ui, "json-formatter-tree", panels, 6, |ui, rows| {
+                    let tree_h = rows as f32 * advance + 14.0;
+                    if wide {
+                        ui.row().w_fill().gap(12).items_start().children(|ui| {
+                            ui.column().w_fill().children(|ui| {
+                                input_changed = w::input_panel(
+                                    ui,
+                                    &spec,
+                                    t!("common-input"),
+                                    &mut self.input,
+                                    rows,
+                                );
+                            });
+                            ui.column().w_fill().children(|ui| {
+                                draw_tree(
+                                    ui,
+                                    &self.tree,
+                                    &mut self.selected_node,
+                                    self.error.as_deref(),
+                                    tree_h,
+                                );
+                            });
+                        });
+                    } else {
+                        ui.column().w_fill().gap(8).children(|ui| {
                             input_changed = w::input_panel(
                                 ui,
                                 &spec,
@@ -313,37 +306,21 @@ impl Tool for JsonFormatterTool {
                                 &mut self.input,
                                 rows,
                             );
-                        });
-                        ui.column().w_fill().children(|ui| {
                             draw_tree(
                                 ui,
                                 &self.tree,
                                 &mut self.selected_node,
                                 self.error.as_deref(),
+                                tree_h,
                             );
                         });
-                    });
-                } else {
-                    ui.column().w_fill().gap(12).children(|ui| {
-                        input_changed =
-                            w::input_panel(ui, &spec, t!("common-input"), &mut self.input, rows);
-                        draw_tree(
-                            ui,
-                            &self.tree,
-                            &mut self.selected_node,
-                            self.error.as_deref(),
-                        );
-                    });
-                }
+                    }
+                });
 
                 if input_changed {
                     self.dirty = true;
                 }
             }
-        }
-
-        if !self.input.is_empty() {
-            w::status_badges(ui, Some(self.error.is_none()), &self.output);
         }
 
         if self.dirty {

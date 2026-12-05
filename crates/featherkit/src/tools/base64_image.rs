@@ -143,7 +143,7 @@ impl Tool for Base64ImageTool {
 
         match self.tab {
             ImageTab::FileToBase64 => {
-                w::section(ui, t!("common-config"), |ui| {
+                w::group(ui, |ui| {
                     w::option_row(
                         ui,
                         IconName::Link,

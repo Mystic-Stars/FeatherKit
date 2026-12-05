@@ -17,6 +17,8 @@ pub struct SidebarEvents {
     pub open_recent: Option<ToolId>,
     /// User clicked "Clear Recent" inside the Recent Tools dropdown menu.
     pub clear_recent: bool,
+    /// User folded or unfolded a category group.
+    pub toggle_category: Option<Category>,
 }
 
 /// Draws the left navigation sidebar in either expanded or collapsed icon-only mode.
@@ -161,11 +163,23 @@ fn show_expanded(
 
             // All categories
             for &cat in Category::ALL {
-                ui.sidebar_label(i18n::msg(cat.label_id()));
+                let collapsed = settings.is_category_collapsed(cat);
+                let holds_active = tools_in(cat).any(|m| *page == Page::Tool(m.id));
+                ui.key(("cat-head", cat), |ui| {
+                    if category_header(ui, cat, collapsed, holds_active) {
+                        ev.toggle_category = Some(cat);
+                    }
+                });
+                if collapsed {
+                    continue;
+                }
                 for item in tools_in(cat) {
+                    let shadowed = settings.is_favorite(item.id);
                     ui.key(("cat", item.id), |ui| {
-                        ui.sidebar_item(page, Page::Tool(item.id), i18n::msg(item.name_id))
-                            .icon(item.icon);
+                        nav_item(ui, page, Page::Tool(item.id), shadowed, |ui, current| {
+                            ui.sidebar_item(current, Page::Tool(item.id), i18n::msg(item.name_id))
+                                .icon(item.icon);
+                        });
                     });
                 }
             }
@@ -264,13 +278,11 @@ fn show_collapsed(
                     for &cat in Category::ALL {
                         rail_divider(ui);
                         for item in tools_in(cat) {
+                            let active =
+                                *page == Page::Tool(item.id) && !settings.is_favorite(item.id);
                             ui.key(("rail-cat", item.id), |ui| {
-                                if rail_icon_button(
-                                    ui,
-                                    item.icon,
-                                    i18n::msg(item.name_id),
-                                    *page == Page::Tool(item.id),
-                                ) {
+                                if rail_icon_button(ui, item.icon, i18n::msg(item.name_id), active)
+                                {
                                     *page = Page::Tool(item.id);
                                 }
                             });
@@ -293,6 +305,69 @@ fn show_collapsed(
     ev
 }
 
+/// Foldable category caption styled like `sidebar_label`; returns `true` when clicked.
+fn category_header(ui: &mut Ui<'_>, cat: Category, collapsed: bool, holds_active: bool) -> bool {
+    let t = ui.theme();
+    let (_, resp) = ui
+        .row()
+        .w_fill()
+        .px(8)
+        .pt(10)
+        .pb(4)
+        .gap(6)
+        .items_center()
+        .children_with_response(|ui| {
+            ui.text(i18n::msg(cat.label_id()))
+                .text_sm()
+                .muted()
+                .font_bold()
+                .w_fill()
+                .truncate();
+            if collapsed && holds_active {
+                ui.row()
+                    .size(6, 6)
+                    .rounded_full()
+                    .bg(t.accent)
+                    .children(|_| {});
+            }
+            let chevron = if collapsed {
+                IconName::ChevronRight
+            } else {
+                IconName::ChevronDown
+            };
+            ui.icon(chevron).size(12).text_color(t.muted_foreground);
+        });
+    if resp.hovered() {
+        ui.set_cursor(CursorIcon::Pointer);
+    }
+    resp.clicked()
+}
+
+/// Declares a sidebar item through `draw`; when `shadowed` the item is drawn against a copy of
+/// the current page so it never highlights (the same tool is already highlighted elsewhere).
+fn nav_item(
+    ui: &mut Ui<'_>,
+    page: &mut Page,
+    value: Page,
+    shadowed: bool,
+    draw: impl FnOnce(&mut Ui<'_>, &mut Page),
+) {
+    if !shadowed {
+        draw(ui, page);
+        return;
+    }
+    let mut shadow = if *page == value {
+        Page::Settings
+    } else {
+        *page
+    };
+    let before = shadow;
+    draw(ui, &mut shadow);
+    if shadow != before {
+        *page = shadow;
+    }
+}
+
 fn rail_divider(ui: &mut Ui<'_>) {
     ui.row().w(24).py(3).children(|ui| {
         ui.separator();
@@ -311,7 +386,6 @@ fn rail_icon_button(
         .icon(icon)
         .icon_only()
         .tooltip(&tip)
-        .when(active, |b| b.primary())
         .when(!active, |b| b.ghost());
     btn.clicked()
 }

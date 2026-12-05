@@ -66,16 +66,15 @@ fn wcag_row(ui: &mut Ui<'_>, label: impl std::fmt::Display, fg: Rgba8, bg: Rgba8
     let pass_aa = ratio >= 4.5;
     let pass_aaa = ratio >= 7.0;
     let pass_large = ratio >= 3.0;
+    let grouped = w::page::enter_group_row(ui);
 
     ui.row()
         .w_fill()
-        .px(14)
+        .px(16)
         .py(10)
         .gap(12)
         .items_center()
-        .bg_surface()
-        .bordered()
-        .rounded_lg()
+        .when(!grouped, |r| r.bg_surface().bordered().rounded_lg())
         .children(|ui| {
             // Live contrast preview chip (user-data colors)
             ui.row()
@@ -104,7 +103,7 @@ fn wcag_row(ui: &mut Ui<'_>, label: impl std::fmt::Display, fg: Rgba8, bg: Rgba8
 
 impl Tool for ColorTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
+        w::group(ui, |ui| {
             w::option_row(
                 ui,
                 IconName::Palette,
@@ -161,7 +160,7 @@ impl Tool for ColorTool {
             .children(|_| {});
 
         // All converted formats
-        w::section(ui, t!("color-formats"), |ui| {
+        w::group_section(ui, t!("color-formats"), |ui| {
             w::value_row(ui, "HEX", &self.rgba.hex());
             w::value_row(ui, "HEX8", &self.rgba.hex8());
             w::value_row(ui, "RGB(A)", &self.rgba.rgb_css());
@@ -172,7 +171,7 @@ impl Tool for ColorTool {
         });
 
         // WCAG contrast against white and black
-        w::section(ui, t!("color-contrast"), |ui| {
+        w::group_section(ui, t!("color-contrast"), |ui| {
             wcag_row(
                 ui,
                 t!("color-on-white"),

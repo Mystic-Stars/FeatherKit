@@ -15,6 +15,10 @@ use crate::shell::{
 };
 use crate::theme;
 use crate::tools::{self, Tool, ToolCx};
+use crate::widgets;
+
+/// Vertical padding of the scrollable tool body.
+const BODY_PAD_Y: f32 = 20.0;
 
 /// Minimum dwell time before a casually browsed sidebar tool is recorded into Recent Tools.
 const RECENT_DWELL: Duration = Duration::from_secs(3);
@@ -297,8 +301,8 @@ impl FeatherKit {
 
                 ui.column().fill().children(|ui| {
                     *header_events = header::tool_header(ui, info, is_fav, pinned, show_header_pin);
-                    let (_, body_resp) = ui.column().fill().children_with_response(|ui| {
-                        ui.scroll().fill().px(24).py(20).gap(20).children(|ui| {
+                    let (content, body_resp) = ui.column().fill().children_with_response(|ui| {
+                        ui.scroll().fill().px(24).py(BODY_PAD_Y).children(|ui| {
                             let settings_ref = &self.settings;
                             let nav_slot = &mut self.pending_nav;
                             let tool = self.tools.entry(id).or_insert_with(|| tools::create(id));
@@ -306,11 +310,16 @@ impl FeatherKit {
                                 settings: settings_ref,
                                 navigate: nav_slot,
                             };
-                            ui.key(("tool", id), |ui| {
-                                tool.ui(ui, &mut cx);
-                            });
-                        });
+                            let (_, content) =
+                                ui.column().w_fill().gap(20).children_with_response(|ui| {
+                                    ui.key(("tool", id), |ui| {
+                                        tool.ui(ui, &mut cx);
+                                    });
+                                });
+                            content
+                        })
                     });
+                    widgets::set_viewport(content.rect().y, body_resp.rect().h - 2.0 * BODY_PAD_Y);
                     if body_resp.pressed() || body_resp.clicked() {
                         *tool_interacted = true;
                     }
@@ -515,6 +524,10 @@ impl App for FeatherKit {
         if let Some(id) = sidebar_events.open_recent {
             self.open_tool(id, None);
         }
+        if let Some(cat) = sidebar_events.toggle_category {
+            self.settings.toggle_category(cat);
+            self.settings_dirty = true;
+        }
         if sidebar_events.clear_recent {
             self.settings.recent.clear();
             self.pending_recent = None;
@@ -544,6 +557,10 @@ impl App for FeatherKit {
         }
         if home_events.dismiss_detect {
             self.detect.dismissed = true;
+        }
+        if home_events.open_search {
+            self.quick_search.reset();
+            ui.open_dialog(dialogs::QUICK_SEARCH_DIALOG);
         }
         if home_events.check_clipboard {
             self.run_clipboard_detection(ui, true);

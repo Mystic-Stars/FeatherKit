@@ -5,6 +5,7 @@ app-tagline = A lightweight, offline developer toolkit
 app-home = Home
 app-settings = Settings
 app-search = Search tools…
+app-home-search = Search { $count } tools…
 app-search-empty = No matching tools
 app-search-empty-desc = Try a different keyword or category name.
 app-search-dialog-title = Quick Search
@@ -81,6 +82,7 @@ common-input-placeholder = Enter or paste text here…
 common-output-placeholder = Output will appear here…
 common-no-output = Nothing to display yet
 common-open-in = Open in { $tool }
+common-send-to = Send to
 
 settings-title = Settings
 settings-desc = Customize appearance, language, behavior, and application data.

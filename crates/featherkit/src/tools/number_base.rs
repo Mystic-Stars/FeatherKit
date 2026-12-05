@@ -44,7 +44,7 @@ impl NumberBaseTool {
 
 impl Tool for NumberBaseTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
+        w::group(ui, |ui| {
             w::option_row(
                 ui,
                 IconName::Sigma,
@@ -116,8 +116,8 @@ impl Tool for NumberBaseTool {
 
         if let Some(ref err) = self.error {
             ui.alert(err).title(t!("common-error")).danger();
-        } else if !self.input.trim().is_empty() {
-            w::section(ui, t!("common-output"), |ui| {
+        } else {
+            w::group_section(ui, t!("common-output"), |ui| {
                 w::value_row(ui, t!("numbase-bin"), &self.output.bin);
                 w::value_row(ui, t!("numbase-oct"), &self.output.oct);
                 w::value_row(ui, t!("numbase-dec"), &self.output.dec);

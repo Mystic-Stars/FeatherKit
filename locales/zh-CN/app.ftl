@@ -5,6 +5,7 @@ app-tagline = 轻如羽毛的离线开发者工具箱
 app-home = 主页
 app-settings = 设置
 app-search = 搜索工具…
+app-home-search = 搜索 { $count } 个工具…
 app-search-empty = 没有匹配的工具
 app-search-empty-desc = 请尝试其他关键词或分类名称。
 app-search-dialog-title = 快速搜索
@@ -81,6 +82,7 @@ common-input-placeholder = 在此输入或粘贴文本…
 common-output-placeholder = 结果将显示在这里…
 common-no-output = 暂无内容
 common-open-in = 在 { $tool } 中打开
+common-send-to = 发送到
 
 settings-title = 设置
 settings-desc = 自定义外观、语言、行为与应用数据。

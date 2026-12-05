@@ -175,13 +175,8 @@ fn render_blocks(ui: &mut Ui<'_>, blocks: &[MdBlock]) {
 
 impl Tool for MarkdownTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        let wide = ui.available_width() >= 840.0;
-        let rows = if wide {
-            w::fill_rows(ui, 220.0)
-        } else {
-            (w::fill_rows(ui, 220.0) / 2).clamp(8, 16)
-        };
-        let preview_h = (rows as f32 * ui.theme().font_size * 1.48).max(260.0);
+        let wide = ui.available_width() >= w::WIDE_BREAKPOINT;
+        let advance = w::row_advance(ui);
 
         let spec = w::IoSpec::new("markdown")
             .save_name("document.md")
@@ -189,11 +184,9 @@ impl Tool for MarkdownTool {
             .allow_swap(false);
 
         let mut changed = false;
-        let draw_preview = |ui: &mut Ui<'_>, blocks: &[MdBlock]| {
+        let draw_preview = |ui: &mut Ui<'_>, blocks: &[MdBlock], preview_h: f32| {
             ui.column().w_fill().gap(6).children(|ui| {
-                ui.row().w_fill().h(24).items_center().children(|ui| {
-                    ui.text(t!("md-preview")).font_semibold();
-                });
+                w::panel_header(ui, t!("md-preview"), |_| {}, |_| {});
                 ui.scroll()
                     .w_fill()
                     .h(preview_h)
@@ -214,21 +207,25 @@ impl Tool for MarkdownTool {
             });
         };
 
-        if wide {
-            ui.row().w_fill().gap(12).items_start().children(|ui| {
-                ui.column().w_fill().children(|ui| {
+        let panels = if wide { 1 } else { 2 };
+        w::fit_rows(ui, "markdown", panels, 8, |ui, rows| {
+            let preview_h = rows as f32 * advance + 14.0;
+            if wide {
+                ui.row().w_fill().gap(12).items_start().children(|ui| {
+                    ui.column().w_fill().children(|ui| {
+                        changed = w::input_panel(ui, &spec, t!("md-editor"), &mut self.input, rows);
+                    });
+                    ui.column().w_fill().children(|ui| {
+                        draw_preview(ui, &self.blocks, preview_h);
+                    });
+                });
+            } else {
+                ui.column().w_fill().gap(8).children(|ui| {
                     changed = w::input_panel(ui, &spec, t!("md-editor"), &mut self.input, rows);
+                    draw_preview(ui, &self.blocks, preview_h);
                 });
-                ui.column().w_fill().children(|ui| {
-                    draw_preview(ui, &self.blocks);
-                });
-            });
-        } else {
-            ui.column().w_fill().gap(12).children(|ui| {
-                changed = w::input_panel(ui, &spec, t!("md-editor"), &mut self.input, rows);
-                draw_preview(ui, &self.blocks);
-            });
-        }
+            }
+        });
 
         if changed {
             self.dirty = true;

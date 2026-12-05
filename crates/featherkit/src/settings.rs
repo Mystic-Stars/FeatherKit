@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use cpui::Appearance;
 use serde::{Deserialize, Serialize};
 
-use crate::registry::ToolId;
+use crate::registry::{Category, ToolId};
 use crate::theme::AccentPreset;
 
 /// Maximum number of recently used tools retained.
@@ -78,6 +78,8 @@ pub struct Settings {
     pub last_page: Option<ToolId>,
     /// Whether the first-start welcome screen has already been completed.
     pub welcome_shown: bool,
+    /// Sidebar categories folded by the user, stored as their stable label ids.
+    pub collapsed_categories: Vec<String>,
 }
 
 impl Default for Settings {
@@ -99,6 +101,7 @@ impl Default for Settings {
             sidebar_collapsed: false,
             last_page: None,
             welcome_shown: false,
+            collapsed_categories: Vec::new(),
         }
     }
 }
@@ -164,6 +167,23 @@ impl Settings {
         dedup_in_place(&mut self.favorites);
         dedup_in_place(&mut self.recent);
         self.recent.truncate(MAX_RECENT_TOOLS);
+    }
+
+    /// Returns whether the sidebar group for `cat` is folded.
+    pub fn is_category_collapsed(&self, cat: Category) -> bool {
+        self.collapsed_categories
+            .iter()
+            .any(|k| k == cat.label_id())
+    }
+
+    /// Folds or unfolds the sidebar group for `cat`.
+    pub fn toggle_category(&mut self, cat: Category) {
+        let key = cat.label_id();
+        if let Some(pos) = self.collapsed_categories.iter().position(|k| k == key) {
+            self.collapsed_categories.remove(pos);
+        } else {
+            self.collapsed_categories.push(key.to_owned());
+        }
     }
 
     /// Returns whether `id` is pinned as a favorite.

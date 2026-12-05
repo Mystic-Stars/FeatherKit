@@ -42,7 +42,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
 
         ui.scroll().fill().px(24).py(20).gap(20).children(|ui| {
             // 1. Appearance
-            w::section(ui, t!("settings-sec-appearance"), |ui| {
+            w::group_section(ui, t!("settings-sec-appearance"), |ui| {
                 w::option_row(
                     ui,
                     IconName::Sun,
@@ -131,7 +131,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
             });
 
             // 2. Language
-            w::section(ui, t!("settings-sec-language"), |ui| {
+            w::group_section(ui, t!("settings-sec-language"), |ui| {
                 w::option_row(
                     ui,
                     IconName::Globe,
@@ -171,7 +171,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
             });
 
             // 3. Behavior
-            w::section(ui, t!("settings-sec-behavior"), |ui| {
+            w::group_section(ui, t!("settings-sec-behavior"), |ui| {
                 w::option_row(
                     ui,
                     IconName::Sparkle,
@@ -228,7 +228,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
             });
 
             // 4. Data
-            w::section(ui, t!("settings-sec-data"), |ui| {
+            w::group_section(ui, t!("settings-sec-data"), |ui| {
                 w::option_row(
                     ui,
                     IconName::Eraser,
@@ -289,7 +289,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
             });
 
             // 5. About
-            w::section(ui, t!("settings-sec-about"), |ui| {
+            w::group_section(ui, t!("settings-sec-about"), |ui| {
                 let version = env!("CARGO_PKG_VERSION");
                 let about_text = format!("FeatherKit v{version}");
                 w::option_row(
@@ -320,9 +320,12 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
                     },
                 );
 
-                ui.card().p(14).gap(8).children(|ui| {
-                    ui.text(t!("settings-about-thanks")).text_sm().muted();
-                    ui.flow().gap(8).children(|ui| {
+                w::option_row(
+                    ui,
+                    IconName::Heart,
+                    t!("settings-about-thanks"),
+                    None::<&str>,
+                    |ui| {
                         if ui
                             .button(t!("settings-link-cpui"))
                             .link()
@@ -341,8 +344,8 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
                         {
                             let _ = open::that("https://devtoys.app");
                         }
-                    });
-                });
+                    },
+                );
             });
         });
     });

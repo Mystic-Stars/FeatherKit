@@ -4,6 +4,8 @@ use std::fmt::Display;
 
 use cpui::{IconName, Ui, t};
 
+use crate::widgets::page::enter_group_row;
+
 /// Small ghost icon+text button that copies `value` and shows a success toast.
 pub fn copy_button(ui: &mut Ui<'_>, value: &str) {
     let disabled = value.is_empty();
@@ -44,7 +46,10 @@ pub fn value_row(ui: &mut Ui<'_>, label: impl Display, value: &str) {
     value_row_with_badge(ui, label, value, None::<&str>, false);
 }
 
-/// Displays a labeled read-only value with an optional status badge and copy button.
+/// Displays a labeled read-only monospaced value with an optional status badge and copy button.
+///
+/// Inside a [`group`](crate::widgets::group) the row is flat; on its own it renders as a card.
+/// Empty values show a muted dash placeholder and disable the copy button.
 pub fn value_row_with_badge(
     ui: &mut Ui<'_>,
     label: impl Display,
@@ -52,28 +57,37 @@ pub fn value_row_with_badge(
     badge: Option<impl Display>,
     highlight_success: bool,
 ) {
+    let grouped = enter_group_row(ui);
     let t = ui.theme();
-    let border = if highlight_success {
-        t.success
-    } else {
-        t.border
-    };
-    let mut display = value.to_owned();
     ui.row()
         .w_fill()
-        .px(12)
-        .py(8)
-        .gap(10)
+        .min_h(44)
+        .px(16)
+        .py(6)
+        .gap(12)
         .items_center()
-        .bg_surface()
-        .border(1, border)
-        .rounded_lg()
+        .when(!grouped, |r| r.bg_surface().bordered().rounded_lg())
         .children(|ui| {
-            ui.text(label).text_sm().muted().w(130).truncate();
-            ui.text_input(&mut display).read_only().w_fill();
+            ui.text(label).text_sm().muted().w(128).truncate();
+            if value.is_empty() {
+                ui.text("—").muted().w_fill();
+            } else {
+                let color = if highlight_success {
+                    t.success
+                } else {
+                    t.foreground
+                };
+                ui.text(value)
+                    .mono()
+                    .selectable()
+                    .text_color(color)
+                    .truncate()
+                    .tooltip(value)
+                    .w_fill();
+            }
             if let Some(badge_text) = badge {
                 if highlight_success {
-                    ui.badge(badge_text).success();
+                    ui.badge(badge_text).success().icon(IconName::Check);
                 } else {
                     ui.badge(badge_text);
                 }

@@ -47,45 +47,36 @@ impl HtmlTool {
 
 impl Tool for HtmlTool {
     fn ui(&mut self, ui: &mut Ui<'_>, _cx: &mut ToolCx<'_>) {
-        w::section(ui, t!("common-config"), |ui| {
-            w::option_row(
-                ui,
-                IconName::ArrowLeftRight,
-                t!("common-mode"),
-                None::<&str>,
-                |ui| {
-                    let modes = [
-                        (Mode::Encode, t!("common-encode")),
-                        (Mode::Decode, t!("common-decode")),
-                    ];
-                    if ui.tabs(&mut self.mode, &modes).changed() {
-                        self.dirty = true;
-                    }
-                },
-            );
-            if self.mode == Mode::Encode {
-                w::option_row(
-                    ui,
-                    IconName::AngleBrackets,
-                    t!("html-scope"),
-                    None::<&str>,
-                    |ui| {
+        w::toolbar(
+            ui,
+            self,
+            |ui, this| {
+                let modes = [
+                    (Mode::Encode, t!("common-encode")),
+                    (Mode::Decode, t!("common-decode")),
+                ];
+                if ui.tabs(&mut this.mode, &modes).changed() {
+                    this.dirty = true;
+                }
+                if this.mode == Mode::Encode {
+                    w::inline_field(ui, IconName::AngleBrackets, t!("html-scope"), |ui| {
                         let scopes = [
                             (HtmlScope::SpecialOnly, t!("html-scope-special")),
                             (HtmlScope::AllNonAscii, t!("html-scope-non-ascii")),
                         ];
-                        if ui.select(&mut self.scope, &scopes).w(280).changed() {
-                            self.dirty = true;
+                        if ui.select(&mut this.scope, &scopes).w(240).changed() {
+                            this.dirty = true;
                         }
-                    },
-                );
-            }
-        });
+                    });
+                }
+            },
+            |_, _| {},
+        );
 
         let spec = w::IoSpec::new("html")
             .save_name("output.html")
             .filter("HTML", &["html", "htm"])
-            .reserved_px(360.0);
+            .stats(true);
         let ev = w::io_split(ui, spec, &mut self.input, &self.output, None);
         if ev.input_changed {
             self.dirty = true;
@@ -94,10 +85,6 @@ impl Tool for HtmlTool {
             std::mem::swap(&mut self.input, &mut self.output);
             self.mode = self.mode.flip();
             self.dirty = true;
-        }
-
-        if !self.input.is_empty() {
-            w::status_badges(ui, None, &self.output);
         }
 
         if self.dirty {
