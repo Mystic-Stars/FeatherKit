@@ -12,7 +12,7 @@ use crate::registry::{Category, ToolId, meta, tools_in};
 use crate::settings::Settings;
 use crate::shell::brand_icon;
 use crate::theme::{self, RADIUS_ROW};
-use crate::widgets::search_trigger;
+use crate::widgets::{SlimScrollSpec, search_trigger, slim_scroll};
 
 /// Events emitted by the sidebar that require root application state updates.
 #[derive(Debug, Default)]
@@ -39,60 +39,84 @@ pub fn show(
 ) -> SidebarEvents {
     let mut ev = SidebarEvents::default();
 
-    ui.column().fill().px(8).pt(8).gap(8).children(|ui| {
-        if show_brand_header {
-            brand_header(ui);
-            if search_trigger(ui, 28.0) {
-                ev.open_search = true;
+    let top_pad = if show_brand_header { 8 } else { 4 };
+    let outer_gap = if show_brand_header { 8 } else { 0 };
+    ui.column()
+        .fill()
+        .pt(top_pad)
+        .pb(4)
+        .gap(outer_gap)
+        .children(|ui| {
+            if show_brand_header {
+                ui.column().w_fill().px(8).gap(8).children(|ui| {
+                    brand_header(ui);
+                    if search_trigger(ui, 28.0) {
+                        ev.open_search = true;
+                    }
+                });
             }
-        }
 
-        ui.scroll().w_fill().h_fill().pb(8).gap(1).children(|ui| {
-            ui.sidebar_item(page, Page::Home, t!("app-home"))
-                .icon(IconName::Home);
+            let spec = SlimScrollSpec {
+                pad_x: 8.0,
+                pad_top: if show_brand_header { 0.0 } else { 4.0 },
+                pad_bottom: 4.0,
+                gap: 1.0,
+            };
+            let recent_btn = slim_scroll(ui, "sidebar", spec, |ui| {
+                ui.sidebar_item(page, Page::Home, t!("app-home"))
+                    .icon(IconName::Home);
 
-            // Layout-stable single-row Recent Tools dropdown trigger (never shifts categories)
-            if settings.show_recent {
-                let trigger = recent_trigger(ui, settings.recent.len());
+                // Layout-stable single-row Recent Tools dropdown trigger (never shifts categories)
+                let trigger = settings
+                    .show_recent
+                    .then(|| recent_trigger(ui, settings.recent.len()));
+
+                if !settings.favorites.is_empty() {
+                    caption(ui, t!("app-favorites"), None);
+                    for &id in &settings.favorites {
+                        let m = meta(id);
+                        ui.key(("fav", id), |ui| {
+                            ui.sidebar_item(page, Page::Tool(id), i18n::msg(m.name_id))
+                                .icon(m.icon);
+                        });
+                    }
+                }
+
+                for &cat in Category::ALL {
+                    let collapsed = settings.is_category_collapsed(cat);
+                    let holds_active = tools_in(cat).any(|m| *page == Page::Tool(m.id));
+                    let fold = Some((collapsed, collapsed && holds_active));
+                    let clicked = ui.key(("cat-head", cat), |ui| {
+                        caption(ui, i18n::msg(cat.label_id()), fold)
+                    });
+                    if clicked {
+                        ev.toggle_category = Some(cat);
+                    }
+                    if collapsed {
+                        continue;
+                    }
+                    for item in tools_in(cat) {
+                        let shadowed = settings.is_favorite(item.id);
+                        ui.key(("cat", item.id), |ui| {
+                            nav_item(ui, page, Page::Tool(item.id), shadowed, |ui, current| {
+                                ui.sidebar_item(
+                                    current,
+                                    Page::Tool(item.id),
+                                    i18n::msg(item.name_id),
+                                )
+                                .icon(item.icon);
+                            });
+                        });
+                    }
+                }
+
+                trigger
+            });
+
+            if let Some(trigger) = recent_btn {
                 recent_dropdown(ui, &trigger, settings, &mut ev);
             }
-
-            if !settings.favorites.is_empty() {
-                caption(ui, t!("app-favorites"), None);
-                for &id in &settings.favorites {
-                    let m = meta(id);
-                    ui.key(("fav", id), |ui| {
-                        ui.sidebar_item(page, Page::Tool(id), i18n::msg(m.name_id))
-                            .icon(m.icon);
-                    });
-                }
-            }
-
-            for &cat in Category::ALL {
-                let collapsed = settings.is_category_collapsed(cat);
-                let holds_active = tools_in(cat).any(|m| *page == Page::Tool(m.id));
-                let fold = Some((collapsed, collapsed && holds_active));
-                let clicked = ui.key(("cat-head", cat), |ui| {
-                    caption(ui, i18n::msg(cat.label_id()), fold)
-                });
-                if clicked {
-                    ev.toggle_category = Some(cat);
-                }
-                if collapsed {
-                    continue;
-                }
-                for item in tools_in(cat) {
-                    let shadowed = settings.is_favorite(item.id);
-                    ui.key(("cat", item.id), |ui| {
-                        nav_item(ui, page, Page::Tool(item.id), shadowed, |ui, current| {
-                            ui.sidebar_item(current, Page::Tool(item.id), i18n::msg(item.name_id))
-                                .icon(item.icon);
-                        });
-                    });
-                }
-            }
         });
-    });
 
     ev
 }

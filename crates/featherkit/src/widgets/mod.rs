@@ -9,6 +9,7 @@ pub mod option_row;
 pub mod page;
 pub mod search_trigger;
 pub mod send_to;
+pub mod slim_scroll;
 
 pub use copy::{copy_button, copy_icon_button, value_row, value_row_with_badge};
 pub use fit::{fit_rows, row_advance, set_viewport};
@@ -25,3 +26,4 @@ pub use page::{
 };
 pub use search_trigger::search_trigger;
 pub use send_to::send_to_menu;
+pub use slim_scroll::{SlimScrollSpec, slim_scroll};

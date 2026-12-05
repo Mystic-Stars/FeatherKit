@@ -290,14 +290,16 @@ impl FeatherKit {
         self.settings_dirty = true;
     }
 
-    /// Keeps only the current tab open (or none on Home).
-    fn close_other_tabs(&mut self) {
-        let keep = match self.page {
-            Page::Tool(id) => vec![id],
-            Page::Home => Vec::new(),
-        };
-        self.tools.retain(|id, _| keep.contains(id));
-        self.settings.open_tabs = keep;
+    /// Keeps only `keep` open as a tab, discarding all other tool states.
+    fn close_other_tabs(&mut self, keep: ToolId) {
+        self.tools.retain(|&id, _| id == keep);
+        self.settings.open_tabs = vec![keep];
+        if self.page != Page::Tool(keep) {
+            self.flush_pending_recent_if_dwelled();
+            self.pending_recent = None;
+            self.page = Page::Tool(keep);
+            self.settings.last_page = Some(keep);
+        }
         self.settings_dirty = true;
     }
 
@@ -399,12 +401,23 @@ impl FeatherKit {
     fn show_content(
         &mut self,
         ui: &mut Ui<'_>,
+        show_sidebar_expand: bool,
         home_events: &mut home::HomeEvents,
         header_events: &mut header::HeaderEvents,
         tab_events: &mut tabs::TabEvents,
         tool_interacted: &mut bool,
     ) {
-        *tab_events = tabs::show(ui, self.page, &self.settings.open_tabs, |_| {});
+        *tab_events = tabs::show(ui, self.page, &self.settings.open_tabs, |ui| {
+            if show_sidebar_expand {
+                ui.button(t!("app-sidebar-expand"))
+                    .ghost()
+                    .icon(IconName::SidebarCollapsed)
+                    .icon_only()
+                    .tooltip(t!("app-sidebar-expand"))
+                    .action(Command::ToggleSidebar);
+                ui.row().w(4).children(|_| {});
+            }
+        });
         match self.page {
             Page::Home => {
                 *home_events = home::show(ui, &self.settings, &self.detect);
@@ -636,19 +649,9 @@ impl App for FeatherKit {
                         .rounded(RADIUS_CARD)
                         .overflow_hidden()
                         .children(|ui| {
-                            if collapsed && !use_custom_titlebar {
-                                ui.row().w_fill().px(8).pt(8).children(|ui| {
-                                    ui.button(t!("app-sidebar-expand"))
-                                        .ghost()
-                                        .small()
-                                        .icon(IconName::SidebarCollapsed)
-                                        .icon_only()
-                                        .tooltip(t!("app-sidebar-expand"))
-                                        .action(Command::ToggleSidebar);
-                                });
-                            }
                             self.show_content(
                                 ui,
+                                collapsed && !use_custom_titlebar,
                                 &mut home_events,
                                 &mut header_events,
                                 &mut tab_events,
@@ -744,8 +747,8 @@ impl App for FeatherKit {
             };
             self.settings_dirty = true;
         }
-        if tab_events.close_others {
-            self.close_other_tabs();
+        if let Some(keep) = tab_events.close_others {
+            self.close_other_tabs(keep);
         }
         if tab_events.close_all {
             self.settings.open_tabs.clear();
@@ -754,6 +757,9 @@ impl App for FeatherKit {
             self.page = Page::Home;
             self.settings.last_page = None;
             self.settings_dirty = true;
+        }
+        if tab_events.open_search {
+            self.quick_search.open();
         }
 
         // Sidebar Recent dropdown events

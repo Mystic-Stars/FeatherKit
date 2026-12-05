@@ -42,6 +42,7 @@ app-start-search = 快速搜索
 app-start-open-file = 打开文件…
 app-start-clear = 清空
 app-suggested = 推荐
+app-tab-new = 打开工具…
 app-tab-close = 关闭标签页
 app-tab-list = 已打开的标签页
 app-tab-close-others = 关闭其他标签页

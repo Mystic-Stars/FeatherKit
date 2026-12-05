@@ -214,8 +214,11 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
   之下是 28 高的状态栏（`shell::status_bar`）。系统边框模式没有标题栏，品牌与搜索入口移到侧栏卡片顶部。
 - **侧栏**：默认宽 260（220–360），卡片间的 6px 空隙即拖动条（双击复位；窄窗口时让位给内容）；`Ctrl+B` 整条隐藏（带宽度动画），
   不再有图标栏。分类标题为小号淡色文字 + 右侧箭头，可折叠并持久化；当前项用中性灰（`muted`），**不用强调色**。
-- **内容卡片**：顶部 40 高标签栏（`shell::tabs`）——主页为图标切换按钮（按下态 = 中性灰），工具标签为胶囊：当前标签 =
-  `theme::tab_fill` 底 + `tab_edge` 描边，其余透明、悬停淡底、相邻两枚未选中标签之间一条短竖线；右端 `⌄` 列出全部标签与关闭其他/全部。
+  列表滚动使用 `widgets::slim_scroll`：平时隐藏，滚动或悬停右侧 8px 边槽时淡入 4px 半透明滑块（居中贴边、避开卡片圆角）。
+- **内容卡片**：顶部 40 高标签栏（`shell::tabs`）——与 Winc 顶栏一致：主页与工具标签均为 26 高无描边胶囊（圆角 8），
+  当前标签为 `theme::tab_fill` 实底，其余透明、悬停 `hover_bg`、相邻两枚普通标签间 4px 间距内居中一条 14px 淡竖线（`tab_divider`）；
+  圆形 16px 关闭按钮仅在当前或悬停标签上显示（始终预留宽度防文字跳动），支持右键菜单；末标签后紧跟 `+`（打开快速搜索），
+  溢出时横向滚轮滚动并将 `+` 与 `⌄` 固定在右端。
   工具页正文（左右 24）顶部是紧凑标题（`ui.heading` + 一行描述 + 收藏切换），不再用 40px 强调色图标块与分隔线。
 - **开始页**（主页）：居中一列（最宽 480）：产品名（字号 +13，常规字重）+ 版本；剪贴板识别结果（有结果时才出现）；
   「开始」行（图标 + 文字 + 右侧 `kbd` 快捷键，行高 32、悬停整行淡底）；「最近使用」（右侧「清空」）、「收藏」；都为空时显示「推荐」。
@@ -227,7 +230,7 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 - **主题**：内置 Winc 的四套配色——浅色「晴昼」（默认）/「宣纸」，深色「夜航」（默认）/「远山」；设置里分别选浅色主题与深色主题，
   外观模式（跟随系统/浅色/深色）决定用哪一套。每套只定义基本色，其余按统一比例混出（`theme.rs::build`）。
   字号默认 13（12–18），控件高 28/24/34、行高 28、圆角 4/6/10；`compact()` 仍可用。
-  只用主题 token 与 `theme.rs` 的派生函数（`group_bg / hover_bg / text_dim / tab_fill / tab_edge / accent_line / ink`），
+  只用主题 token 与 `theme.rs` 的派生函数（`group_bg / hover_bg / text_dim / tab_fill / tab_divider / scrollbar / scrollbar_active / accent_line / ink`），
   **禁止硬编码颜色**（唯一例外：`theme.rs` 的配色表与颜色工具的用户数据色）。
 - **层次**：没有描边的卡片与分组靠底色区分（卡片 `surface`，分组/面板 `theme::group_bg`，选中 `muted`，悬停 `theme::hover_bg`）；
   区块标题 `widgets::block_title`（`text_sm + font_medium + muted`），分组标题 `widgets::group_caption`（`text_sm` + `text_dim`）；

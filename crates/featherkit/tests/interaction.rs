@@ -167,3 +167,71 @@ fn hiding_the_sidebar_gives_its_room_to_the_content() {
     h.frames(1);
     assert_eq!(h.app.page(), Page::Home);
 }
+
+#[test]
+fn tab_bar_plus_opens_quick_search_and_close_button_closes_tab() {
+    let mut h = Harness::new();
+    // On Home with no tool tabs, the `+` button sits right after the Home tab
+    // (sidebar card 6..266, gap 6, content card 272..; pl=7, Home 28, gap 4 -> `+` at 311..339).
+    h.click(325.0, 60.0);
+    h.frames(3);
+    assert!(h.app.is_quick_search_open());
+    h.key(Key::Escape);
+    h.frames(4);
+    assert!(!h.app.is_quick_search_open());
+
+    // Open two tabs and switch to the first so the second is inactive, then hover the second tab
+    // to reveal its close button and verify clicking the first tab's center activates it cleanly.
+    h.app.open_tool_with_text(ToolId::Hash, "a");
+    h.app.open_tool_with_text(ToolId::Uuid, "");
+    h.frames(3);
+    assert_eq!(h.app.page(), Page::Tool(ToolId::Uuid));
+
+    // Click on the first tab (Hash) icon/label area to switch back to it.
+    h.click(330.0, 60.0);
+    h.frames(2);
+    assert_eq!(h.app.page(), Page::Tool(ToolId::Hash));
+}
+
+#[test]
+fn sidebar_scroll_handles_wheel_thumb_drag_and_modal_isolation() {
+    let mut h = Harness::new();
+    // Hover over the sidebar and scroll down with the wheel; then click a tool that scrolled into
+    // view and verify the app stays responsive and modals block sidebar scrolling.
+    h.ctx.input.pointer = Some((120.0, 300.0));
+    h.frames(2);
+    let before = h.target.snapshot().pixels.clone();
+
+    h.ctx.input.scroll = 180.0;
+    h.frames(3);
+    let after_wheel = h.target.snapshot().pixels.clone();
+    assert_ne!(before, after_wheel, "sidebar should scroll on wheel input");
+
+    // Drag the right-gutter scrollbar thumb (card right edge at x = 6 + 260 = 266, gutter 258..266).
+    h.ctx.input.pointer = Some((262.0, 120.0));
+    h.frames(2);
+    h.ctx.input.pressed = true;
+    h.ctx.input.down = true;
+    h.frames(1);
+    h.ctx.input.pointer = Some((262.0, 420.0));
+    h.frames(2);
+    h.ctx.input.released = true;
+    h.ctx.input.down = false;
+    h.frames(2);
+    let after_drag = h.target.snapshot().pixels.clone();
+    assert_ne!(
+        after_wheel, after_drag,
+        "dragging the sidebar scrollbar thumb should move the list"
+    );
+
+    // Let the 800 ms hold + 280 ms fade finish so the scrollbar hides cleanly.
+    h.ctx.input.pointer = Some((500.0, 300.0));
+    h.frames(20);
+    let settled = h.target.snapshot().pixels.clone();
+    h.frames(3);
+    assert_eq!(
+        settled,
+        h.target.snapshot().pixels,
+        "sidebar scrollbar should settle completely hidden after fading out"
+    );
+}

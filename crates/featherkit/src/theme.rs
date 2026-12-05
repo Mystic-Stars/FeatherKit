@@ -325,16 +325,26 @@ pub fn text_dim(t: &Theme) -> Color {
     t.muted_foreground.mix(t.surface, 0.38)
 }
 
-/// Fill of the current tab pill: the card tinted with a little accent.
+/// Fill of the current tab pill: the card tinted with a little accent (Winc draws tabs without a
+/// border, separating active from hovered by solid tint vs translucent grey).
 pub fn tab_fill(t: &Theme) -> Color {
     t.surface
         .mix(t.accent, if t.is_dark() { 0.24 } else { 0.1 })
 }
 
-/// Edge of the current tab pill.
-pub fn tab_edge(t: &Theme) -> Color {
-    t.surface
-        .mix(t.accent, if t.is_dark() { 0.6 } else { 0.45 })
+/// Vertical hairline between two adjacent plain (neither active nor hovered) tabs.
+pub fn tab_divider(t: &Theme) -> Color {
+    ink(t).alpha(if t.is_dark() { 0.08 } else { 0.1 })
+}
+
+/// Translucent scrollbar thumb color at rest (Winc's `Palette::scrollbar`).
+pub fn scrollbar(t: &Theme) -> Color {
+    ink(t).alpha(if t.is_dark() { 0.16 } else { 0.18 })
+}
+
+/// Translucent scrollbar thumb color when hovered or dragged (Winc's `Palette::scrollbar_active`).
+pub fn scrollbar_active(t: &Theme) -> Color {
+    ink(t).alpha(if t.is_dark() { 0.32 } else { 0.36 })
 }
 
 /// Accent suitable for thin lines, icons and link text (lighter than the fill on dark themes).

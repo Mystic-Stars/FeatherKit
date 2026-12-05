@@ -42,6 +42,7 @@ app-start-search = Quick Search
 app-start-open-file = Open File…
 app-start-clear = Clear
 app-suggested = Suggested
+app-tab-new = Open tool…
 app-tab-close = Close tab
 app-tab-list = Open tabs
 app-tab-close-others = Close other tabs

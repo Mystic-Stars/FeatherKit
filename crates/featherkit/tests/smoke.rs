@@ -320,6 +320,116 @@ fn capture_visual_audit_screenshots_if_requested() {
         },
     );
 
+    // Interactive captures: hovered/scrolled sidebar scrollbar and overflowing hovered tabs
+    // (driven on a fixed clock so fade/hover animations land cleanly).
+    let capture_interactive = |name: &str,
+                               w: f32,
+                               h: f32,
+                               pref: AppearancePref,
+                               setup: &dyn Fn(&mut FeatherKit),
+                               drive: &dyn Fn(
+        &mut Context,
+        &mut Offscreen,
+        &mut FeatherKit,
+        &mut std::time::Instant,
+    )| {
+        let mut app = FeatherKit::for_test();
+        app.settings_mut().language = Some("zh-CN".to_owned());
+        app.settings_mut().appearance = pref;
+        app.settings_mut().favorites = vec![ToolId::JsonFormatter, ToolId::Jwt, ToolId::Color];
+        app.settings_mut().recent = vec![ToolId::Base64Text, ToolId::Timestamp, ToolId::Regex];
+        setup(&mut app);
+
+        let (light, dark) = theme::build_themes(app.settings());
+        let mut target = Offscreen::new(w, h, 1.0).expect("offscreen");
+        let mut ctx = Context::new(Theme::light());
+        ctx.set_themes(light, dark);
+        ctx.set_appearance(Appearance::from(pref));
+        ctx.set_keymap(actions::default_keymap());
+        let mut now = std::time::Instant::now();
+        for _ in 0..4 {
+            now += std::time::Duration::from_millis(67);
+            ctx.input.time = Some(now);
+            ctx.frame(&mut target, &mut app);
+        }
+        drive(&mut ctx, &mut target, &mut app, &mut now);
+        save_snapshot(&target, &out_dir.join(name));
+    };
+
+    for (name, pref) in [
+        ("12_sidebar_scroll_light_zh.png", AppearancePref::Light),
+        ("13_sidebar_scroll_dark_zh.png", AppearancePref::Dark),
+    ] {
+        capture_interactive(
+            name,
+            1200.0,
+            780.0,
+            pref,
+            &|app| {
+                app.open_tool_with_text(ToolId::Timestamp, "1700000000");
+                app.open_tool_with_text(ToolId::Hash, "FeatherKit");
+                app.open_tool_with_text(ToolId::JsonFormatter, r#"{"winc":true}"#);
+            },
+            &|ctx, target, app, now| {
+                // Scroll down over the sidebar, then rest pointer in the right scrollbar gutter.
+                ctx.input.pointer = Some((120.0, 300.0));
+                for _ in 0..2 {
+                    *now += std::time::Duration::from_millis(67);
+                    ctx.input.time = Some(*now);
+                    ctx.frame(target, app);
+                }
+                ctx.input.scroll = 140.0;
+                *now += std::time::Duration::from_millis(67);
+                ctx.input.time = Some(*now);
+                ctx.frame(target, app);
+                // Move into the right 8 px gutter of the 260 px sidebar card (x = 6 + 260 - 4 = 262).
+                ctx.input.pointer = Some((262.0, 220.0));
+                for _ in 0..5 {
+                    *now += std::time::Duration::from_millis(67);
+                    ctx.input.time = Some(*now);
+                    ctx.frame(target, app);
+                }
+            },
+        );
+    }
+
+    for (name, pref) in [
+        ("14_tabs_overflow_hover_light_zh.png", AppearancePref::Light),
+        ("15_tabs_overflow_hover_dark_zh.png", AppearancePref::Dark),
+    ] {
+        capture_interactive(
+            name,
+            1000.0,
+            680.0,
+            pref,
+            &|app| {
+                for id in [
+                    ToolId::JsonYaml,
+                    ToolId::Timestamp,
+                    ToolId::Base64Text,
+                    ToolId::Url,
+                    ToolId::Jwt,
+                    ToolId::Hash,
+                    ToolId::JsonFormatter,
+                    ToolId::Regex,
+                ] {
+                    app.set_page(Page::Tool(id));
+                }
+                app.set_page(Page::Tool(ToolId::Base64Text));
+            },
+            &|ctx, target, app, now| {
+                // Hover an inactive tab (Timestamp) to inspect hover fill, hidden adjacent
+                // dividers, and revealed circular close button.
+                ctx.input.pointer = Some((460.0, 60.0));
+                for _ in 0..5 {
+                    *now += std::time::Duration::from_millis(67);
+                    ctx.input.time = Some(*now);
+                    ctx.frame(target, app);
+                }
+            },
+        );
+    }
+
     capture(
         "09_settings_updates_light_zh.png",
         1200.0,
