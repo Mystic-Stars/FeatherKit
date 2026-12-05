@@ -90,6 +90,9 @@ Push-Location crates/featherkit; cargo packager --release --formats nsis; Pop-Lo
 
 ## 致谢与许可
 
+本项目由 Claude 与 Gemini 辅助完成开发。
+
+- 社区：[LINUX DO](https://linux.do)
 - 功能参考：[DevToys](https://devtoys.app)
 - 界面与配色参考：[Winc](https://winc.si)（GPL-3.0-or-later）
 - 界面框架：[CPUI](https://cpui.io)
