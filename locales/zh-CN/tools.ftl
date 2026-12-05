@@ -241,3 +241,141 @@ textu-stat-lines = 行数
 textu-stat-paragraphs = 段落数
 textu-stat-cjk = 中文字符
 textu-stat-read-time = 预计阅读时长
+
+# GZip 压缩
+gzip-compress = 压缩（文本 → Base64 GZip）
+gzip-decompress = 解压（Base64 GZip → 文本）
+gzip-level = 压缩级别
+gzip-ratio = 压缩率：{ $ratio }%
+gzip-sizes = { $orig } → { $comp }
+
+# 字符串转义
+escape-action-escape = 转义
+escape-action-unescape = 反转义
+escape-style = 转义风格
+escape-style-json = JSON 字符串
+escape-style-cjs = C / JavaScript
+escape-style-unicode = Unicode（\uXXXX）
+escape-style-sql = SQL 单引号
+
+# SQL 格式化
+sql-uppercase = 关键字大写
+sql-uppercase-desc = 将 SQL 保留关键字转为全大写。
+sql-lines-between = 查询间空行数
+
+# Lorem Ipsum 假文
+lorem-unit = 生成单位
+lorem-words = 单词 / 词组
+lorem-sentences = 句子
+lorem-paragraphs = 段落
+lorem-count = 数量
+lorem-lang = 语言
+lorem-lang-latin = 拉丁文
+lorem-lang-chinese = 中文假文
+lorem-start-classic = 以 "Lorem ipsum…" 开头
+
+# 密码生成
+pwd-length = 密码长度
+pwd-count = 生成数量
+pwd-chars = 字符集
+pwd-upper = A–Z
+pwd-lower = a–z
+pwd-digits = 0–9
+pwd-symbols = 符号
+pwd-exclude-ambiguous = 排除易混淆字符
+pwd-exclude-ambiguous-desc = 移除外观相似字符（0, O, 1, l, I, |）。
+pwd-custom-symbols = 自定义符号集
+pwd-entropy = 熵值 { $bits } bits
+pwd-weak = 弱
+pwd-fair = 一般
+pwd-good = 良好
+pwd-strong = 强
+pwd-very-strong = 极强
+
+# 颜色转换
+color-picker-label = 拾色器
+color-input-label = 颜色值输入
+color-input-placeholder = #4F46E5、rgb(79, 70, 229)、hsl(243, 75%, 59%) 或 CSS 颜色名…
+color-formats = 颜色格式
+color-contrast = WCAG 对比度
+color-on-white = 白色背景 (#FFFFFF)
+color-on-black = 黑色背景 (#000000)
+color-shades = 明暗色阶（点击选用）
+
+# Cron 解析
+cron-expr = Cron 表达式
+cron-expr-placeholder = 如 */15 * * * *
+cron-with-seconds = 包含秒字段（6 段式）
+cron-count = 展示触发次数
+cron-meaning = 自然语言说明
+cron-next-runs = 未来触发时间
+cron-col-index = 序号
+cron-col-time = 本地时间
+cron-col-relative = 相对时间
+cron-fields = 字段解析
+cron-col-field = 字段
+cron-col-expr = 原值
+cron-col-desc = 含义
+cron-cheatsheet = 语法速查
+cron-cheatsheet-body = * 任意值  |  , 枚举列表 (1,3,5)  |  - 范围 (1-5)  |  / 步长 (*/15)  |  MON-FRI 工作日
+
+# 文本对比
+diff-old = 原文
+diff-new = 新文
+diff-granularity = 对比粒度
+diff-line = 按行
+diff-word = 按词
+diff-char = 按字符
+diff-ignore-case = 忽略大小写
+diff-ignore-ws = 忽略行首尾空白
+diff-identical = 两段文本完全一致。
+diff-summary = +{ $added } / −{ $removed }
+
+# 列表比较
+listcmp-list-a = 列表 A
+listcmp-list-b = 列表 B
+listcmp-ignore-case = 忽略大小写
+listcmp-trim = 去除首尾空白
+listcmp-dedup = 去除重复项
+listcmp-only-a = 仅 A ({ $count })
+listcmp-only-b = 仅 B ({ $count })
+listcmp-intersection = 交集 ({ $count })
+listcmp-union = 并集 ({ $count })
+
+# Markdown 预览
+md-editor = Markdown 源码
+md-preview = 原生预览
+md-empty = 在左侧输入 Markdown 即可查看实时原生渲染预览。
+
+# JSONPath 测试
+jpath-query = JSONPath 表达式（RFC 9535）
+jpath-query-placeholder = 如 $.store.book[*].author
+jpath-matches = 共匹配 { $count } 项
+jpath-json-input = JSON 文档
+
+# 二维码生成
+qr-content = 编码内容
+qr-content-placeholder = 输入网址或文本以生成二维码…
+qr-ec = 纠错等级
+qr-ec-l = 低 (L · 7%)
+qr-ec-m = 中 (M · 15%)
+qr-ec-q = 较高 (Q · 25%)
+qr-ec-h = 高 (H · 30%)
+qr-size = 输出尺寸 (px)
+qr-margin = 静区边距 (模块数)
+qr-save-png = 保存 PNG
+qr-empty = 在上方输入文本以生成二维码预览。
+
+# Base64 图片
+b64img-tab-to-b64 = 文件 → Base64
+b64img-tab-to-img = Base64 → 图片
+b64img-pick-image = 选择图片文件
+b64img-data-uri = 包含 Data URI 前缀
+b64img-data-uri-desc = 在头部附加 data:image/...;base64,。
+b64img-drop-hint = 点击选择图片文件，或直接将图片拖入窗口。
+b64img-preview = 图片预览
+b64img-no-preview = 原生预览支持 PNG 与 JPEG，其他格式可查看元信息并保存为文件。
+b64img-save-image = 保存图片
+b64img-info-mime = MIME 类型
+b64img-info-dims = 图片尺寸
+b64img-info-size = 文件大小

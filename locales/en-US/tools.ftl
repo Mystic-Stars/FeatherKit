@@ -241,3 +241,141 @@ textu-stat-lines = Lines
 textu-stat-paragraphs = Paragraphs
 textu-stat-cjk = CJK Chars
 textu-stat-read-time = Est. Read Time
+
+# GZip
+gzip-compress = Compress (Text → Base64 GZip)
+gzip-decompress = Decompress (Base64 GZip → Text)
+gzip-level = Compression Level
+gzip-ratio = Ratio: { $ratio }%
+gzip-sizes = { $orig } → { $comp }
+
+# String Escape
+escape-action-escape = Escape
+escape-action-unescape = Unescape
+escape-style = Escape Style
+escape-style-json = JSON String
+escape-style-cjs = C / JavaScript
+escape-style-unicode = Unicode (\uXXXX)
+escape-style-sql = SQL Single Quotes
+
+# SQL Formatter
+sql-uppercase = Uppercase Keywords
+sql-uppercase-desc = Convert SQL reserved keywords to UPPERCASE.
+sql-lines-between = Blank Lines Between Queries
+
+# Lorem Ipsum
+lorem-unit = Unit
+lorem-words = Words
+lorem-sentences = Sentences
+lorem-paragraphs = Paragraphs
+lorem-count = Count
+lorem-lang = Language
+lorem-lang-latin = Latin
+lorem-lang-chinese = Chinese
+lorem-start-classic = Start with "Lorem ipsum…"
+
+# Password Generator
+pwd-length = Length
+pwd-count = Count
+pwd-chars = Character Sets
+pwd-upper = A–Z
+pwd-lower = a–z
+pwd-digits = 0–9
+pwd-symbols = Symbols
+pwd-exclude-ambiguous = Exclude Ambiguous
+pwd-exclude-ambiguous-desc = Omit visually similar characters (0, O, 1, l, I, |).
+pwd-custom-symbols = Symbol Set
+pwd-entropy = { $bits } bits entropy
+pwd-weak = Weak
+pwd-fair = Fair
+pwd-good = Good
+pwd-strong = Strong
+pwd-very-strong = Very Strong
+
+# Color Converter
+color-picker-label = Pick Color
+color-input-label = Color Input
+color-input-placeholder = #4F46E5, rgb(79, 70, 229), hsl(243, 75%, 59%), or CSS name…
+color-formats = Color Formats
+color-contrast = WCAG Contrast
+color-on-white = On White (#FFFFFF)
+color-on-black = On Black (#000000)
+color-shades = Tints & Shades (click to select)
+
+# Cron Parser
+cron-expr = Cron Expression
+cron-expr-placeholder = e.g. */15 * * * *
+cron-with-seconds = Include Seconds Field (6-part)
+cron-count = Upcoming Executions
+cron-meaning = Human Summary
+cron-next-runs = Next Scheduled Runs
+cron-col-index = #
+cron-col-time = Local Time
+cron-col-relative = Relative
+cron-fields = Field Breakdown
+cron-col-field = Field
+cron-col-expr = Token
+cron-col-desc = Meaning
+cron-cheatsheet = Syntax Quick Reference
+cron-cheatsheet-body = * any value  |  , value list (1,3,5)  |  - range (1-5)  |  / step (*/15)  |  MON-FRI weekdays
+
+# Text Diff
+diff-old = Original Text
+diff-new = Modified Text
+diff-granularity = Granularity
+diff-line = Line
+diff-word = Word
+diff-char = Character
+diff-ignore-case = Ignore Case
+diff-ignore-ws = Ignore Leading/Trailing Whitespace
+diff-identical = Texts are identical.
+diff-summary = +{ $added } / −{ $removed }
+
+# List Compare
+listcmp-list-a = List A
+listcmp-list-b = List B
+listcmp-ignore-case = Ignore Case
+listcmp-trim = Trim Whitespace
+listcmp-dedup = Deduplicate
+listcmp-only-a = Only in A ({ $count })
+listcmp-only-b = Only in B ({ $count })
+listcmp-intersection = Intersection ({ $count })
+listcmp-union = Union ({ $count })
+
+# Markdown Preview
+md-editor = Markdown Source
+md-preview = Native Preview
+md-empty = Start typing Markdown to see the live native preview.
+
+# JSONPath
+jpath-query = JSONPath Expression (RFC 9535)
+jpath-query-placeholder = e.g. $.store.book[*].author
+jpath-matches = { $count } matches
+jpath-json-input = JSON Document
+
+# QR Code
+qr-content = Content
+qr-content-placeholder = Enter URL or text to encode as QR code…
+qr-ec = Error Correction
+qr-ec-l = Low (7%)
+qr-ec-m = Medium (15%)
+qr-ec-q = Quartile (25%)
+qr-ec-h = High (30%)
+qr-size = Output Size (px)
+qr-margin = Quiet Zone (modules)
+qr-save-png = Save PNG
+qr-empty = Enter text above to generate a QR code.
+
+# Base64 Image
+b64img-tab-to-b64 = File → Base64
+b64img-tab-to-img = Base64 → Image
+b64img-pick-image = Choose Image File
+b64img-data-uri = Include Data URI Prefix
+b64img-data-uri-desc = Prepend data:image/...;base64, header.
+b64img-drop-hint = Choose an image file or drag and drop one onto the window.
+b64img-preview = Image Preview
+b64img-no-preview = Preview supports PNG and JPEG. You can still inspect metadata and save the decoded file.
+b64img-save-image = Save Image
+b64img-info-mime = MIME Type
+b64img-info-dims = Dimensions
+b64img-info-size = File Size

@@ -159,20 +159,20 @@
 - [x] 文本工具
 
 ### Phase 3 — 工具批次 B
-- [ ] GZip
-- [ ] 字符串转义
-- [ ] SQL 格式化
-- [ ] XML 格式化
-- [ ] Lorem Ipsum
-- [ ] 密码生成
-- [ ] 颜色转换
-- [ ] Cron 解析
-- [ ] 文本对比
-- [ ] 列表比较
-- [ ] Markdown 预览
-- [ ] JSONPath
-- [ ] 二维码生成
-- [ ] Base64 图片
+- [x] GZip
+- [x] 字符串转义
+- [x] SQL 格式化
+- [x] XML 格式化
+- [x] Lorem Ipsum
+- [x] 密码生成
+- [x] 颜色转换
+- [x] Cron 解析
+- [x] 文本对比
+- [x] 列表比较
+- [x] Markdown 预览
+- [x] JSONPath
+- [x] 二维码生成
+- [x] Base64 图片
 
 ### Phase 4 — 体验增强
 - [ ] 4.1 `core::detect` + 主页检测横幅 + 启动检测 + 设置开关

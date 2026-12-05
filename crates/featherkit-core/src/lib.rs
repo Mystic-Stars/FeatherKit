@@ -9,6 +9,7 @@ pub mod encode;
 pub mod error;
 pub mod format;
 pub mod generate;
+pub mod graphic;
 pub mod testers;
 pub mod text;
 
