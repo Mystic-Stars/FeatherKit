@@ -8,7 +8,7 @@ use cpui::{App, Appearance, IconName, Place, Ui, t};
 use crate::actions::Command;
 use crate::registry::{ToolId, meta};
 use crate::settings::{SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, Settings};
-use crate::shell::{header, home, settings_page, sidebar};
+use crate::shell::{dialogs, header, home, settings_page, sidebar};
 use crate::theme;
 use crate::tools::{self, Tool, ToolCx};
 
@@ -29,6 +29,7 @@ pub struct FeatherKit {
     page: Page,
     tools: HashMap<ToolId, Box<dyn Tool>>,
     search: String,
+    quick_search: dialogs::QuickSearchState,
     sidebar_w: f32,
     detect: home::DetectState,
     pending_nav: Option<(ToolId, String)>,
@@ -54,6 +55,7 @@ impl FeatherKit {
             page: initial_page,
             tools: HashMap::new(),
             search: String::new(),
+            quick_search: dialogs::QuickSearchState::default(),
             sidebar_w,
             detect: home::DetectState::default(),
             pending_nav: None,
@@ -72,6 +74,7 @@ impl FeatherKit {
             page: Page::Home,
             tools: HashMap::new(),
             search: String::new(),
+            quick_search: dialogs::QuickSearchState::default(),
             sidebar_w,
             detect: home::DetectState::default(),
             pending_nav: None,
@@ -97,6 +100,35 @@ impl FeatherKit {
         }
     }
 
+    /// Injects a clipboard detection payload directly (used in tests and manual checks).
+    pub fn detect_text(&mut self, text: &str) -> bool {
+        let hits = featherkit_core::detect::detect(text);
+        let suggestions: Vec<ToolId> = hits
+            .into_iter()
+            .filter_map(|(key, _)| ToolId::from_key(key))
+            .collect();
+        let found = !suggestions.is_empty();
+        self.detect = home::DetectState {
+            payload: if found {
+                text.to_owned()
+            } else {
+                String::new()
+            },
+            suggestions,
+            dismissed: false,
+        };
+        found
+    }
+
+    fn run_clipboard_detection(&mut self, ui: &mut Ui<'_>, show_empty_toast: bool) {
+        let found = ui
+            .clipboard_text()
+            .is_some_and(|clip| self.detect_text(&clip));
+        if !found && show_empty_toast {
+            ui.toast(t!("app-detect-none"));
+        }
+    }
+
     fn apply_startup(&mut self, ui: &mut Ui<'_>) {
         self.first_frame = false;
         let lang = self
@@ -110,6 +142,12 @@ impl FeatherKit {
         ui.set_appearance(Appearance::from(self.settings.appearance));
         if self.settings.always_on_top {
             ui.set_always_on_top(true);
+        }
+        if self.settings.smart_detect && self.settings.detect_on_startup {
+            self.run_clipboard_detection(ui, false);
+        }
+        if !self.settings.welcome_shown {
+            ui.open_dialog(dialogs::WELCOME_DIALOG);
         }
     }
 
@@ -125,6 +163,55 @@ impl FeatherKit {
         let tool = self.get_or_create_tool(id);
         if let Some(text) = payload {
             tool.receive(text);
+        }
+    }
+
+    fn route_dropped_files(&mut self, ui: &mut Ui<'_>, dropped: &[PathBuf]) {
+        if dropped.is_empty() {
+            return;
+        }
+        if let Page::Tool(id) = self.page {
+            let handled = self.get_or_create_tool(id).files_dropped(dropped);
+            if !handled {
+                ui.toast(t!("app-drop-unsupported")).warning();
+            }
+            return;
+        }
+
+        // Home or Settings: route based on the first file's extension
+        let first = &dropped[0];
+        let ext = first
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(str::to_ascii_lowercase)
+            .unwrap_or_default();
+
+        match ext.as_str() {
+            "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "ico" => {
+                self.open_tool(ToolId::Base64Image, None);
+                self.get_or_create_tool(ToolId::Base64Image)
+                    .files_dropped(dropped);
+            }
+            "json" => self.open_text_file_in(ui, first, ToolId::JsonFormatter),
+            "yaml" | "yml" => self.open_text_file_in(ui, first, ToolId::JsonYaml),
+            "xml" | "xsd" => self.open_text_file_in(ui, first, ToolId::XmlFormatter),
+            "sql" => self.open_text_file_in(ui, first, ToolId::SqlFormatter),
+            "md" | "markdown" => self.open_text_file_in(ui, first, ToolId::Markdown),
+            _ => {
+                self.open_tool(ToolId::Hash, None);
+                self.get_or_create_tool(ToolId::Hash).files_dropped(dropped);
+            }
+        }
+    }
+
+    fn open_text_file_in(&mut self, ui: &mut Ui<'_>, path: &PathBuf, id: ToolId) {
+        match std::fs::read_to_string(path) {
+            Ok(text) => self.open_tool(id, Some(&text)),
+            Err(err) => {
+                ui.toast(t!("common-read-error"))
+                    .danger()
+                    .description(err.to_string());
+            }
         }
     }
 
@@ -146,7 +233,10 @@ impl App for FeatherKit {
         }
 
         // Global shortcuts
-        let focus_search = ui.action(Command::FocusSearch);
+        if ui.action(Command::FocusSearch) {
+            self.quick_search.reset();
+            ui.open_dialog(dialogs::QUICK_SEARCH_DIALOG);
+        }
         if ui.action(Command::OpenSettings) {
             self.page = Page::Settings;
         }
@@ -179,13 +269,7 @@ impl App for FeatherKit {
             .min(SIDEBAR_MIN_WIDTH)
             .max(SIDEBAR_MAX_WIDTH)
             .first(|ui| {
-                sidebar::show(
-                    ui,
-                    &mut self.page,
-                    &mut self.search,
-                    focus_search,
-                    &self.settings,
-                );
+                sidebar::show(ui, &mut self.page, &mut self.search, false, &self.settings);
             })
             .second(|ui| match self.page {
                 Page::Home => {
@@ -263,7 +347,7 @@ impl App for FeatherKit {
             self.detect.dismissed = true;
         }
         if home_events.check_clipboard {
-            ui.toast(t!("app-detect-none"));
+            self.run_clipboard_detection(ui, true);
         }
 
         // Settings events
@@ -274,6 +358,14 @@ impl App for FeatherKit {
         // Cross-tool navigation requests
         if let Some((target_id, payload)) = self.pending_nav.take() {
             self.open_tool(target_id, Some(&payload));
+        }
+
+        // Modal dialogs
+        if let Some(id) = dialogs::quick_search_dialog(ui, &mut self.quick_search) {
+            self.open_tool(id, None);
+        }
+        if !self.settings.welcome_shown && dialogs::welcome_dialog(ui, &mut self.settings) {
+            self.settings_dirty = true;
         }
 
         // File drop hover overlay
@@ -299,14 +391,7 @@ impl App for FeatherKit {
         }
 
         let dropped: Vec<PathBuf> = ui.dropped_files().to_vec();
-        if !dropped.is_empty()
-            && let Page::Tool(id) = self.page
-        {
-            let handled = self.get_or_create_tool(id).files_dropped(&dropped);
-            if !handled {
-                ui.toast(t!("app-drop-unsupported")).warning();
-            }
-        }
+        self.route_dropped_files(ui, &dropped);
 
         self.save_settings_if_dirty();
     }

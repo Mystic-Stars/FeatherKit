@@ -5,6 +5,7 @@
 //! fast, reusable, and thoroughly unit-testable.
 
 pub mod convert;
+pub mod detect;
 pub mod encode;
 pub mod error;
 pub mod format;
