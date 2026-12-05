@@ -97,9 +97,9 @@ fn wcag_row(ui: &mut Ui<'_>, label: impl std::fmt::Display, fg: Rgba8, bg: Rgba8
             } else if pass_aa {
                 ui.badge("AA").success();
             } else if pass_large {
-                ui.badge("AA Large").warning();
+                ui.badge(t!("color-wcag-aa-large")).warning();
             } else {
-                ui.badge("Fail").danger();
+                ui.badge(t!("color-wcag-fail")).danger();
             }
         });
 }

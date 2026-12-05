@@ -215,6 +215,11 @@ numbase-group-desc = Insert spaces every 4 digits (or 3 for decimal) for readabi
 # Regex Tester
 regex-pattern = Regular Expression
 regex-pattern-placeholder = e.g. (?P<user>\w+)@(?P<host>[\w.-]+)
+regex-flag-i = Case insensitive (?i)
+regex-flag-m = Multi-line (?m)
+regex-flag-s = Dot matches newline (?s)
+regex-flag-x = Ignore whitespace (?x)
+regex-flag-u = Ungreedy / swap greed (?U)
 regex-no-lookaround = Powered by Rust regex (linear-time guaranteed; lookaround and backreferences are not supported).
 regex-test-text = Test Text
 regex-matches-count = { $count } matches
@@ -243,6 +248,16 @@ regex-cheatsheet-groups = Groups: (abc) capture | (?P<name>abc) named | (?:abc) 
 
 # Text Utilities
 textu-case-group = Case Conversion
+textu-case-upper = UPPER
+textu-case-lower = lower
+textu-case-title = Title Case
+textu-case-sentence = Sentence case
+textu-case-camel = camelCase
+textu-case-pascal = PascalCase
+textu-case-snake = snake_case
+textu-case-constant = CONSTANT_CASE
+textu-case-kebab = kebab-case
+textu-case-dot = dot.case
 textu-line-group = Line Operations
 textu-other-group = Other Transforms
 textu-stats-group = Statistics
@@ -325,6 +340,8 @@ color-input-label = Color Input
 color-input-placeholder = #4F46E5, rgb(79, 70, 229), hsl(243, 75%, 59%), or CSS name…
 color-formats = Color Formats
 color-contrast = WCAG Contrast
+color-wcag-aa-large = AA Large
+color-wcag-fail = Fail
 color-on-white = On White (#FFFFFF)
 color-on-black = On Black (#000000)
 color-shades = Tints & Shades (click to select)

@@ -73,14 +73,12 @@ impl Tool for RegexTool {
                     .outline()
                     .children(|g| {
                         g.item(FlagKey::CaseInsensitive, "i")
-                            .tooltip("Case insensitive (?i)");
-                        g.item(FlagKey::MultiLine, "m").tooltip("Multi-line (?m)");
-                        g.item(FlagKey::DotAll, "s")
-                            .tooltip("Dot matches newline (?s)");
+                            .tooltip(t!("regex-flag-i"));
+                        g.item(FlagKey::MultiLine, "m").tooltip(t!("regex-flag-m"));
+                        g.item(FlagKey::DotAll, "s").tooltip(t!("regex-flag-s"));
                         g.item(FlagKey::IgnoreWhitespace, "x")
-                            .tooltip("Ignore whitespace (?x)");
-                        g.item(FlagKey::SwapGreed, "U")
-                            .tooltip("Ungreedy / swap greed (?U)");
+                            .tooltip(t!("regex-flag-x"));
+                        g.item(FlagKey::SwapGreed, "U").tooltip(t!("regex-flag-u"));
                     })
                 {
                     self.dirty = true;

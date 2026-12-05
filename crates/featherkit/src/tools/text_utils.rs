@@ -90,22 +90,31 @@ impl Tool for TextUtilsTool {
                 // Case conversion buttons
                 transform_row(ui, &case_label, label_w, label_h, |ui| {
                     let cases = [
-                        ("UPPER", TextTransform::Upper),
-                        ("lower", TextTransform::Lower),
-                        ("Title Case", TextTransform::Title),
-                        ("Sentence case", TextTransform::Sentence),
-                        ("camelCase", TextTransform::Camel),
-                        ("PascalCase", TextTransform::Pascal),
-                        ("snake_case", TextTransform::Snake),
-                        ("CONSTANT_CASE", TextTransform::Constant),
-                        ("kebab-case", TextTransform::Kebab),
-                        ("dot.case", TextTransform::Dot),
+                        (t!("textu-case-upper"), "UPPER", TextTransform::Upper),
+                        (t!("textu-case-lower"), "lower", TextTransform::Lower),
+                        (t!("textu-case-title"), "Title Case", TextTransform::Title),
+                        (
+                            t!("textu-case-sentence"),
+                            "Sentence case",
+                            TextTransform::Sentence,
+                        ),
+                        (t!("textu-case-camel"), "camelCase", TextTransform::Camel),
+                        (t!("textu-case-pascal"), "PascalCase", TextTransform::Pascal),
+                        (t!("textu-case-snake"), "snake_case", TextTransform::Snake),
+                        (
+                            t!("textu-case-constant"),
+                            "CONSTANT_CASE",
+                            TextTransform::Constant,
+                        ),
+                        (t!("textu-case-kebab"), "kebab-case", TextTransform::Kebab),
+                        (t!("textu-case-dot"), "dot.case", TextTransform::Dot),
                     ];
-                    for (label, tr) in cases {
+                    for (label, tip, tr) in cases {
                         let active = self.last_transform == Some(tr);
                         let btn = ui
                             .button(label)
                             .small()
+                            .tooltip(tip)
                             .when(active, |b| b.primary())
                             .when(!active, |b| b.outline());
                         if btn.clicked() {

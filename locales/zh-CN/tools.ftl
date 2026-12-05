@@ -215,6 +215,11 @@ numbase-group-desc = 每 4 位（十进制每 3 位）插入空格以便阅读�
 # 正则测试
 regex-pattern = 正则表达式
 regex-pattern-placeholder = 如 (?P<user>\w+)@(?P<host>[\w.-]+)
+regex-flag-i = 忽略大小写 (?i)
+regex-flag-m = 多行模式 (?m)
+regex-flag-s = 点号匹配换行 (?s)
+regex-flag-x = 忽略空白与注释 (?x)
+regex-flag-u = 非贪婪 / 反转贪婪 (?U)
 regex-no-lookaround = 基于 Rust regex 引擎（线性时间防回溯；暂不支持环视断言与反向引用）。
 regex-test-text = 测试文本
 regex-matches-count = 共 { $count } 处匹配
@@ -243,6 +248,16 @@ regex-cheatsheet-groups = 分组：(abc) 捕获 | (?P<name>abc) 命名捕获 | (
 
 # 文本工具
 textu-case-group = 大小写与命名转换
+textu-case-upper = 全大写
+textu-case-lower = 全小写
+textu-case-title = 标题大小写
+textu-case-sentence = 句首大写
+textu-case-camel = 小驼峰
+textu-case-pascal = 大驼峰
+textu-case-snake = 蛇形命名
+textu-case-constant = 常量命名
+textu-case-kebab = 短横线命名
+textu-case-dot = 点分命名
 textu-line-group = 行处理
 textu-other-group = 其他变换
 textu-stats-group = 文本统计
@@ -325,6 +340,8 @@ color-input-label = 颜色值输入
 color-input-placeholder = #4F46E5、rgb(79, 70, 229)、hsl(243, 75%, 59%) 或 CSS 颜色名…
 color-formats = 颜色格式
 color-contrast = WCAG 对比度
+color-wcag-aa-large = AA 大字号
+color-wcag-fail = 不达标
 color-on-white = 白色背景 (#FFFFFF)
 color-on-black = 黑色背景 (#000000)
 color-shades = 明暗色阶（点击选用）
