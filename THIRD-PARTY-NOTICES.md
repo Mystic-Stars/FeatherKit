@@ -23,6 +23,7 @@ FeatherKit is licensed under the MIT License and builds on open-source libraries
 | `heck`, `similar`, `pulldown-cmark` | Case conversion, text diff & Markdown parsing | MIT / Apache-2.0 |
 | `qrcode`, `png` | QR code generation & PNG encoding | MIT / Apache-2.0 |
 | `num-bigint`, `num-traits` | Arbitrary-precision number base conversion | MIT / Apache-2.0 |
+| `windows-sys` | Windows frameless window chrome & DWM integration | MIT / Apache-2.0 |
 | `winresource` | Windows executable icon & metadata embedding | MIT |
 
 ## Inspiration

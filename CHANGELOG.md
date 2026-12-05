@@ -6,9 +6,9 @@ All notable changes to FeatherKit are documented in this file.
 
 ### Added
 - **Lightweight Desktop Shell**: Built with Rust + CPUI 0.1.3 (CPU-rendered native UI, zero WebView/Electron).
-- **Theming & Customization**: System / Light / Dark themes, 7 accent color presets (Indigo default), adjustable font size (12–18 px), compact density mode, always-on-top pin toggle, and persistent TOML settings.
+- **Theming & Customization**: System / Light / Dark themes, 7 accent color presets (Blue default), custom frameless title bar with system frame option, adjustable font size (12–18 px), compact density mode, always-on-top pin toggle, and persistent TOML settings.
 - **Internationalization**: Full `en-US` (fallback) and `zh-CN` Fluent translations with live runtime switching.
-- **Navigation & UX**: Resizable sidebar with favorites, recent tools, category tree, inline search, `Ctrl+K` quick-search command palette, clipboard smart detection, file drag-and-drop routing, cross-tool navigation, and first-start welcome dialog.
+- **Navigation & UX**: Resizable & collapsible sidebar (`Ctrl+B`) with favorites, recent tools dropdown, category list, inline search, `Ctrl+K` quick-search command palette, clipboard smart detection, file drag-and-drop routing, cross-tool navigation, and first-start onboarding welcome screen.
 - **26 Built-in Offline Developer Tools**:
   - **Converters**: JSON ↔ YAML, Timestamp Converter, Number Base Converter, Cron Parser.
   - **Encoders / Decoders**: Base64 Text (with binary hex dump), Base64 Image (with PNG/JPEG preview), URL Encoder/Decoder & Parser, HTML Entities, GZip Compressor, JWT Debugger (Decode, HS256/384/512 Verify & Encode), QR Code Generator (PNG export), String Escape/Unescape.

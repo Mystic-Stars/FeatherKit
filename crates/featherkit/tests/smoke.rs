@@ -4,19 +4,29 @@ use std::fs;
 use std::path::Path;
 
 use cpui::{Appearance, Context, Offscreen, Theme};
+use featherkit::actions;
 use featherkit::registry::{TOOLS, ToolId};
 use featherkit::settings::AppearancePref;
 use featherkit::{FeatherKit, Page, i18n, theme};
 use featherkit_core::encode::qr::encode_rgba_png;
 
-fn render_all_pages(width: f32, height: f32, appearance: AppearancePref) {
+fn render_all_pages(width: f32, height: f32, appearance: AppearancePref, collapsed: bool) {
     let mut app = FeatherKit::for_test();
     app.settings_mut().appearance = appearance;
+    app.settings_mut().sidebar_collapsed = collapsed;
     let (light, dark) = theme::build_themes(app.settings());
     let mut target = Offscreen::new(width, height, 1.0).expect("offscreen target");
     let mut ctx = Context::new(light);
     ctx.set_themes(light, dark);
     ctx.set_appearance(Appearance::from(appearance));
+    ctx.set_keymap(actions::default_keymap());
+
+    // Onboarding Welcome screen
+    app.settings_mut().welcome_shown = false;
+    for _ in 0..3 {
+        ctx.frame(&mut target, &mut app);
+    }
+    app.settings_mut().welcome_shown = true;
 
     // Home (with smart detection banner active)
     app.settings_mut().smart_detect = true;
@@ -26,11 +36,16 @@ fn render_all_pages(width: f32, height: f32, appearance: AppearancePref) {
         ctx.frame(&mut target, &mut app);
     }
 
-    // Settings
+    // Settings (including system titlebar mode check)
     app.set_page(Page::Settings);
     for _ in 0..3 {
         ctx.frame(&mut target, &mut app);
     }
+    app.settings_mut().use_system_titlebar = true;
+    for _ in 0..2 {
+        ctx.frame(&mut target, &mut app);
+    }
+    app.settings_mut().use_system_titlebar = false;
 
     // Every registered tool
     for meta in TOOLS {
@@ -44,9 +59,10 @@ fn render_all_pages(width: f32, height: f32, appearance: AppearancePref) {
 #[test]
 fn smoke_render_light_dark_wide_and_narrow() {
     i18n::translations().install();
-    render_all_pages(1200.0, 780.0, AppearancePref::Light);
-    render_all_pages(1200.0, 780.0, AppearancePref::Dark);
-    render_all_pages(880.0, 620.0, AppearancePref::Light);
+    render_all_pages(1200.0, 780.0, AppearancePref::Light, false);
+    render_all_pages(1200.0, 780.0, AppearancePref::Dark, false);
+    render_all_pages(1200.0, 780.0, AppearancePref::Light, true);
+    render_all_pages(880.0, 620.0, AppearancePref::Dark, true);
 }
 
 fn save_snapshot(target: &Offscreen, path: &Path) {
@@ -91,11 +107,34 @@ fn capture_visual_audit_screenshots_if_requested() {
         let mut ctx = Context::new(Theme::light());
         ctx.set_themes(light, dark);
         ctx.set_appearance(Appearance::from(pref));
+        ctx.set_keymap(actions::default_keymap());
         for _ in 0..4 {
             ctx.frame(&mut target, &mut app);
         }
         save_snapshot(&target, &out_dir.join(name));
     };
+
+    capture(
+        "00_welcome_light_zh.png",
+        1200.0,
+        780.0,
+        "zh-CN",
+        AppearancePref::Light,
+        &|app| {
+            app.settings_mut().welcome_shown = false;
+        },
+    );
+
+    capture(
+        "00_welcome_dark_en.png",
+        1200.0,
+        780.0,
+        "en-US",
+        AppearancePref::Dark,
+        &|app| {
+            app.settings_mut().welcome_shown = false;
+        },
+    );
 
     capture(
         "01_home_light_zh.png",
@@ -110,12 +149,13 @@ fn capture_visual_audit_screenshots_if_requested() {
     );
 
     capture(
-        "02_home_dark_en.png",
+        "02_home_dark_en_collapsed.png",
         1200.0,
         780.0,
         "en-US",
         AppearancePref::Dark,
         &|app| {
+            app.settings_mut().sidebar_collapsed = true;
             app.detect_text("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.sig");
             app.set_page(Page::Home);
         },
@@ -147,37 +187,28 @@ fn capture_visual_audit_screenshots_if_requested() {
     );
 
     capture(
-        "05_color_light_en.png",
-        1200.0,
-        780.0,
-        "en-US",
-        AppearancePref::Light,
-        &|app| {
-            app.open_tool_with_text(ToolId::Color, "#4F46E5");
-        },
-    );
-
-    capture(
-        "06_markdown_dark_zh.png",
+        "05_system_frame_light_zh.png",
         1200.0,
         780.0,
         "zh-CN",
-        AppearancePref::Dark,
+        AppearancePref::Light,
         &|app| {
-            app.set_page(Page::Tool(ToolId::Markdown));
+            app.settings_mut().use_system_titlebar = true;
+            app.set_page(Page::Home);
         },
     );
 
     capture(
-        "07_narrow_json_light_zh.png",
+        "06_narrow_collapsed_light_zh.png",
         880.0,
         620.0,
         "zh-CN",
         AppearancePref::Light,
         &|app| {
+            app.settings_mut().sidebar_collapsed = true;
             app.open_tool_with_text(
                 ToolId::JsonFormatter,
-                r#"{"responsive":true,"width":880,"mode":"stacked"}"#,
+                r#"{"responsive":true,"width":880,"mode":"collapsed"}"#,
             );
         },
     );

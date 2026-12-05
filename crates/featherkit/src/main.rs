@@ -1,9 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use cpui::{Appearance, Bitmap, Options};
-use featherkit::{FeatherKit, actions, i18n, theme};
-
-const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../assets/icons/window.png");
+use featherkit::{FeatherKit, actions, i18n, shell, theme};
 
 fn main() -> Result<(), cpui::Error> {
     i18n::translations().install();
@@ -17,9 +15,10 @@ fn main() -> Result<(), cpui::Error> {
         .themes(light, dark)
         .appearance(appearance)
         .always_on_top(app.settings().always_on_top)
+        .integrated_title_bar(!app.settings().use_system_titlebar)
         .keymap(actions::default_keymap());
 
-    if let Ok(icon) = Bitmap::from_png(WINDOW_ICON_PNG) {
+    if let Ok(icon) = Bitmap::from_png(shell::BRAND_ICON_PNG) {
         options = options.icon(icon);
     }
 

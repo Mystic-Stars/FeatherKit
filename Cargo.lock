@@ -956,8 +956,8 @@ dependencies = [
  "featherkit-core",
  "open",
  "serde",
- "serde_json",
  "toml",
+ "windows-sys 0.59.0",
  "winresource",
 ]
 

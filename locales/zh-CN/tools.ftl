@@ -81,7 +81,6 @@ json-view-text = 文本
 json-view-tree = 树视图
 json-tree-truncated = 为保证流畅渲染，树视图仅展示前 { $limit } 个节点。
 json-tree-empty = 输入有效 JSON 即可浏览其树形结构。
-json-selected-path = 当前选中节点
 
 # JSON <-> YAML
 json-yaml-direction = 转换方向
@@ -109,7 +108,6 @@ html-scope-non-ascii = 特殊字符 + 全部非 ASCII（数字实体）
 jwt-tab-decode = 解码与验签
 jwt-tab-encode = 编码生成
 jwt-token = JWT 令牌
-jwt-token-placeholder = 粘贴 JWT（header.payload.signature）…
 jwt-header = Header 头部
 jwt-payload = Payload 载荷
 jwt-claims = 标准声明
@@ -128,7 +126,6 @@ jwt-sig-valid = 签名有效
 jwt-sig-invalid = 签名无效
 jwt-sig-unverified = 输入密钥以校验签名
 jwt-sig-unsupported = 暂不支持非对称算法（RS/ES/PS）的离线验签。
-jwt-encode-action = 生成 Token
 
 # 哈希 / 校验和
 hash-tab-text = 文本
@@ -145,7 +142,6 @@ hash-verify = 校验期望值
 hash-verify-placeholder = 粘贴期望的哈希值，匹配的行将高亮显示…
 hash-matched = 匹配成功
 hash-no-match = 未匹配到相同摘要
-hash-computing = 正在后台计算文件哈希…
 
 # UUID / ULID
 uuid-version = ID 类型
@@ -153,7 +149,6 @@ uuid-count = 生成数量
 uuid-hyphens = 包含连字符
 uuid-braces = 添加花括号
 uuid-inspect-section = 解析 UUID
-uuid-inspect-input = 待解析 UUID
 uuid-inspect-placeholder = 粘贴 UUID 以查看版本、变体与时间戳…
 uuid-inspect-version = 版本
 uuid-inspect-variant = 变体
@@ -200,7 +195,6 @@ numbase-group-desc = 每 4 位（十进制每 3 位）插入空格以便阅读�
 # 正则测试
 regex-pattern = 正则表达式
 regex-pattern-placeholder = 如 (?P<user>\w+)@(?P<host>[\w.-]+)
-regex-flags = 标志位
 regex-no-lookaround = 基于 Rust regex 引擎（线性时间防回溯；暂不支持环视断言与反向引用）。
 regex-test-text = 测试文本
 regex-matches-count = 共 { $count } 处匹配
@@ -211,7 +205,6 @@ regex-col-match = 匹配文本
 regex-col-range = 起止位置
 regex-col-groups = 捕获分组
 regex-replace-section = 替换
-regex-replace-with = 替换模板
 regex-replace-placeholder = 支持 $1、$2、${name}…
 regex-replace-output = 替换结果
 
@@ -351,11 +344,9 @@ md-empty = 在左侧输入 Markdown 即可查看实时原生渲染预览。
 jpath-query = JSONPath 表达式（RFC 9535）
 jpath-query-placeholder = 如 $.store.book[*].author
 jpath-matches = 共匹配 { $count } 项
-jpath-json-input = JSON 文档
 
 # 二维码生成
 qr-content = 编码内容
-qr-content-placeholder = 输入网址或文本以生成二维码…
 qr-ec = 纠错等级
 qr-ec-l = 低 (L · 7%)
 qr-ec-m = 中 (M · 15%)
@@ -373,9 +364,5 @@ b64img-pick-image = 选择图片文件
 b64img-data-uri = 包含 Data URI 前缀
 b64img-data-uri-desc = 在头部附加 data:image/...;base64,。
 b64img-drop-hint = 点击选择图片文件，或直接将图片拖入窗口。
-b64img-preview = 图片预览
 b64img-no-preview = 原生预览支持 PNG 与 JPEG，其他格式可查看元信息并保存为文件。
 b64img-save-image = 保存图片
-b64img-info-mime = MIME 类型
-b64img-info-dims = 图片尺寸
-b64img-info-size = 文件大小

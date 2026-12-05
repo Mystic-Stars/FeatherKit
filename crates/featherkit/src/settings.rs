@@ -13,6 +13,8 @@ use crate::theme::AccentPreset;
 pub const MAX_RECENT_TOOLS: usize = 6;
 /// Default sidebar width in logical pixels.
 pub const DEFAULT_SIDEBAR_WIDTH: f32 = 248.0;
+/// Collapsed icon-only sidebar width in logical pixels.
+pub const SIDEBAR_COLLAPSED_WIDTH: f32 = 56.0;
 /// Allowed sidebar width bounds.
 pub const SIDEBAR_MIN_WIDTH: f32 = 208.0;
 pub const SIDEBAR_MAX_WIDTH: f32 = 320.0;
@@ -59,18 +61,22 @@ pub struct Settings {
     pub show_recent: bool,
     /// Keep window above other windows.
     pub always_on_top: bool,
+    /// Use the OS native window frame/title bar instead of custom frameless chrome.
+    pub use_system_titlebar: bool,
     /// Pinned favorite tools.
     #[serde(with = "tolerant_tool_vec")]
     pub favorites: Vec<ToolId>,
     /// Recently opened tools, most recent first.
     #[serde(with = "tolerant_tool_vec")]
     pub recent: Vec<ToolId>,
-    /// Saved sidebar width.
+    /// Saved sidebar width (expanded mode).
     pub sidebar_width: f32,
+    /// Whether the sidebar is collapsed to icon-only rail mode.
+    pub sidebar_collapsed: bool,
     /// Last opened tool (restored on launch).
     #[serde(with = "tolerant_tool_opt")]
     pub last_page: Option<ToolId>,
-    /// Whether the first-start welcome dialog has already been shown.
+    /// Whether the first-start welcome screen has already been completed.
     pub welcome_shown: bool,
 }
 
@@ -79,16 +85,18 @@ impl Default for Settings {
         Self {
             language: None,
             appearance: AppearancePref::System,
-            accent: AccentPreset::Indigo,
+            accent: AccentPreset::Blue,
             font_size: 14.0,
             compact: false,
             smart_detect: true,
             detect_on_startup: true,
             show_recent: true,
             always_on_top: false,
+            use_system_titlebar: false,
             favorites: Vec::new(),
             recent: Vec::new(),
             sidebar_width: DEFAULT_SIDEBAR_WIDTH,
+            sidebar_collapsed: false,
             last_page: None,
             welcome_shown: false,
         }
@@ -276,5 +284,14 @@ mod tests {
         }
         assert_eq!(s.recent.len(), MAX_RECENT_TOOLS);
         assert_eq!(s.recent[0], ToolId::Cron);
+    }
+
+    #[test]
+    fn defaults_match_blue_frameless_expanded_spec() {
+        let s = Settings::default();
+        assert_eq!(s.accent, AccentPreset::Blue);
+        assert!(!s.use_system_titlebar);
+        assert!(!s.sidebar_collapsed);
+        assert!(!s.welcome_shown);
     }
 }

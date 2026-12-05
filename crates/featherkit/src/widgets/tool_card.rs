@@ -1,6 +1,6 @@
-//! Home page clickable tool card composed from native CPUI containers.
+//! Home page clickable tool card composed from native CPUI `card` and widgets.
 
-use cpui::{IconName, Ui};
+use cpui::{CursorIcon, IconName, Ui};
 
 use crate::i18n;
 use crate::registry::ToolMeta;
@@ -8,22 +8,20 @@ use crate::registry::ToolMeta;
 /// Renders a tool card; returns `true` when clicked.
 pub fn tool_card(ui: &mut Ui<'_>, meta: &ToolMeta, is_favorite: bool) -> bool {
     let t = ui.theme();
-    let icon_bg = t.accent.mix(t.background, 0.86);
-    let hover_bg = t.surface.mix(t.muted, 0.45);
+    let icon_bg = t.accent.mix(t.background, 0.87);
+    let hover_bg = t.surface.mix(t.muted, 0.35);
+    let hover_border = t.accent.mix(t.border_strong, 0.55);
 
     let (_, resp) = ui
-        .column()
-        .w_fill()
-        .min_h(104)
+        .card()
+        .min_h(106)
         .p(14)
         .gap(8)
-        .bg_surface()
-        .bordered()
-        .rounded_lg()
+        .shadow(0, 0, t.shadow)
         .hover(|s| {
             s.bg(hover_bg)
-                .border(1, t.border_strong)
-                .shadow(6, 2, t.shadow)
+                .border(1, hover_border)
+                .shadow(8, 2, t.shadow)
         })
         .active(|s| s.bg(t.muted))
         .children_with_response(|ui| {
@@ -46,6 +44,10 @@ pub fn tool_card(ui: &mut Ui<'_>, meta: &ToolMeta, is_favorite: bool) -> bool {
             });
             ui.text(i18n::msg(meta.desc_id)).text_sm().muted();
         });
+
+    if resp.hovered() {
+        ui.set_cursor(CursorIcon::Pointer);
+    }
 
     resp.clicked()
 }

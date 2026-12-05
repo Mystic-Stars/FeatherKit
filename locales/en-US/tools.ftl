@@ -81,7 +81,6 @@ json-view-text = Text
 json-view-tree = Tree
 json-tree-truncated = Tree view shows the first { $limit } nodes for smooth rendering.
 json-tree-empty = Enter valid JSON to browse its tree structure.
-json-selected-path = Selected node
 
 # JSON <-> YAML
 json-yaml-direction = Conversion Direction
@@ -109,7 +108,6 @@ html-scope-non-ascii = Special + Non-ASCII (Numeric Entities)
 jwt-tab-decode = Decode & Verify
 jwt-tab-encode = Encode
 jwt-token = JWT Token
-jwt-token-placeholder = Paste a JWT (header.payload.signature)…
 jwt-header = Header
 jwt-payload = Payload
 jwt-claims = Standard Claims
@@ -128,7 +126,6 @@ jwt-sig-valid = Signature Verified
 jwt-sig-invalid = Invalid Signature
 jwt-sig-unverified = Enter secret to verify
 jwt-sig-unsupported = Asymmetric algorithms (RS/ES/PS) verification is not supported offline yet.
-jwt-encode-action = Generate Token
 
 # Hash / Checksum
 hash-tab-text = Text
@@ -145,7 +142,6 @@ hash-verify = Verify Expected Digest
 hash-verify-placeholder = Paste an expected hash to highlight a matching algorithm…
 hash-matched = Matched
 hash-no-match = No matching digest
-hash-computing = Computing file digests…
 
 # UUID / ULID
 uuid-version = ID Type
@@ -153,7 +149,6 @@ uuid-count = Count
 uuid-hyphens = Include Hyphens
 uuid-braces = Wrap in Braces
 uuid-inspect-section = Inspect UUID
-uuid-inspect-input = UUID to Inspect
 uuid-inspect-placeholder = Paste a UUID to inspect its version, variant, and timestamp…
 uuid-inspect-version = Version
 uuid-inspect-variant = Variant
@@ -200,7 +195,6 @@ numbase-group-desc = Insert spaces every 4 digits (or 3 for decimal) for readabi
 # Regex Tester
 regex-pattern = Regular Expression
 regex-pattern-placeholder = e.g. (?P<user>\w+)@(?P<host>[\w.-]+)
-regex-flags = Flags
 regex-no-lookaround = Powered by Rust regex (linear-time guaranteed; lookaround and backreferences are not supported).
 regex-test-text = Test Text
 regex-matches-count = { $count } matches
@@ -211,7 +205,6 @@ regex-col-match = Match
 regex-col-range = Span
 regex-col-groups = Capture Groups
 regex-replace-section = Replace
-regex-replace-with = Replacement Template
 regex-replace-placeholder = Supports $1, $2, ${name}…
 regex-replace-output = Replaced Output
 
@@ -351,11 +344,9 @@ md-empty = Start typing Markdown to see the live native preview.
 jpath-query = JSONPath Expression (RFC 9535)
 jpath-query-placeholder = e.g. $.store.book[*].author
 jpath-matches = { $count } matches
-jpath-json-input = JSON Document
 
 # QR Code
 qr-content = Content
-qr-content-placeholder = Enter URL or text to encode as QR code…
 qr-ec = Error Correction
 qr-ec-l = Low (7%)
 qr-ec-m = Medium (15%)
@@ -373,9 +364,5 @@ b64img-pick-image = Choose Image File
 b64img-data-uri = Include Data URI Prefix
 b64img-data-uri-desc = Prepend data:image/...;base64, header.
 b64img-drop-hint = Choose an image file or drag and drop one onto the window.
-b64img-preview = Image Preview
 b64img-no-preview = Preview supports PNG and JPEG. You can still inspect metadata and save the decoded file.
 b64img-save-image = Save Image
-b64img-info-mime = MIME Type
-b64img-info-dims = Dimensions
-b64img-info-size = File Size

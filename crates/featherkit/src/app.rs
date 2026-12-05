@@ -2,15 +2,22 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use cpui::{App, Appearance, IconName, Place, Ui, t};
 
 use crate::actions::Command;
+use crate::i18n;
 use crate::registry::{ToolId, meta};
 use crate::settings::{SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, Settings};
-use crate::shell::{dialogs, header, home, settings_page, sidebar};
+use crate::shell::{
+    dialogs, header, home, settings_page, sidebar, titlebar, welcome, window_chrome,
+};
 use crate::theme;
 use crate::tools::{self, Tool, ToolCx};
+
+/// Minimum dwell time before a casually browsed sidebar tool is recorded into Recent Tools.
+const RECENT_DWELL: Duration = Duration::from_secs(3);
 
 /// Active navigation destination.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -26,6 +33,7 @@ pub struct FeatherKit {
     settings: Settings,
     settings_path: Option<PathBuf>,
     settings_dirty: bool,
+    headless: bool,
     page: Page,
     tools: HashMap<ToolId, Box<dyn Tool>>,
     search: String,
@@ -33,6 +41,7 @@ pub struct FeatherKit {
     sidebar_w: f32,
     detect: home::DetectState,
     pending_nav: Option<(ToolId, String)>,
+    pending_recent: Option<(ToolId, Instant)>,
     first_frame: bool,
 }
 
@@ -52,6 +61,7 @@ impl FeatherKit {
             settings,
             settings_path,
             settings_dirty: false,
+            headless: false,
             page: initial_page,
             tools: HashMap::new(),
             search: String::new(),
@@ -59,11 +69,12 @@ impl FeatherKit {
             sidebar_w,
             detect: home::DetectState::default(),
             pending_nav: None,
+            pending_recent: None,
             first_frame: true,
         }
     }
 
-    /// Creates an in-memory instance for automated offscreen tests (no disk I/O).
+    /// Creates an in-memory instance for automated offscreen tests (no disk I/O or OS hooks).
     pub fn for_test() -> Self {
         let settings = Settings::for_test();
         let sidebar_w = settings.sidebar_width;
@@ -71,6 +82,7 @@ impl FeatherKit {
             settings,
             settings_path: None,
             settings_dirty: false,
+            headless: true,
             page: Page::Home,
             tools: HashMap::new(),
             search: String::new(),
@@ -78,6 +90,7 @@ impl FeatherKit {
             sidebar_w,
             detect: home::DetectState::default(),
             pending_nav: None,
+            pending_recent: None,
             first_frame: true,
         }
     }
@@ -100,6 +113,7 @@ impl FeatherKit {
     /// Switches the active page programmatically (used by tests and navigation).
     pub fn set_page(&mut self, page: Page) {
         self.page = page;
+        self.pending_recent = None;
         if let Page::Tool(id) = page {
             self.settings.push_recent(id);
             self.settings.last_page = Some(id);
@@ -153,11 +167,11 @@ impl FeatherKit {
         if self.settings.always_on_top {
             ui.set_always_on_top(true);
         }
+        if !self.headless {
+            window_chrome::attach_and_apply(!self.settings.use_system_titlebar);
+        }
         if self.settings.smart_detect && self.settings.detect_on_startup {
             self.run_clipboard_detection(ui, false);
-        }
-        if !self.settings.welcome_shown {
-            ui.open_dialog(dialogs::WELCOME_DIALOG);
         }
     }
 
@@ -165,8 +179,26 @@ impl FeatherKit {
         self.tools.entry(id).or_insert_with(|| tools::create(id))
     }
 
+    fn commit_recent(&mut self, id: ToolId) {
+        self.settings.push_recent(id);
+        self.settings_dirty = true;
+    }
+
+    fn flush_pending_recent_if_dwelled(&mut self) {
+        if let Some((id, started)) = self.pending_recent
+            && started.elapsed() >= RECENT_DWELL
+        {
+            self.pending_recent = None;
+            self.commit_recent(id);
+        }
+    }
+
+    /// Opens a tool via an explicit intent (quick search, home card, smart detect, file drop,
+    /// cross-tool jump) and records it immediately in Recent Tools.
     fn open_tool(&mut self, id: ToolId, payload: Option<&str>) {
+        self.flush_pending_recent_if_dwelled();
         self.page = Page::Tool(id);
+        self.pending_recent = None;
         self.settings.push_recent(id);
         self.settings.last_page = Some(id);
         self.settings_dirty = true;
@@ -180,9 +212,16 @@ impl FeatherKit {
         if dropped.is_empty() {
             return;
         }
+        if !self.settings.welcome_shown {
+            self.settings.welcome_shown = true;
+            self.settings_dirty = true;
+        }
         if let Page::Tool(id) = self.page {
             let handled = self.get_or_create_tool(id).files_dropped(dropped);
-            if !handled {
+            if handled {
+                self.pending_recent = None;
+                self.commit_recent(id);
+            } else {
                 ui.toast(t!("app-drop-unsupported")).warning();
             }
             return;
@@ -234,67 +273,31 @@ impl FeatherKit {
             let _ = self.settings.save_to(path);
         }
     }
-}
 
-impl App for FeatherKit {
-    fn ui(&mut self, ui: &mut Ui<'_>) {
-        if self.first_frame {
-            self.apply_startup(ui);
-        }
+    fn show_content(
+        &mut self,
+        ui: &mut Ui<'_>,
+        show_header_pin: bool,
+        home_events: &mut home::HomeEvents,
+        header_events: &mut header::HeaderEvents,
+        settings_events: &mut settings_page::SettingsEvents,
+        tool_interacted: &mut bool,
+    ) {
+        match self.page {
+            Page::Home => {
+                *home_events = home::show(ui, &self.settings, &self.detect);
+            }
+            Page::Settings => {
+                *settings_events = settings_page::show(ui, &mut self.settings);
+            }
+            Page::Tool(id) => {
+                let info = meta(id);
+                let is_fav = self.settings.is_favorite(id);
+                let pinned = self.settings.always_on_top;
 
-        // Global shortcuts
-        if ui.action(Command::FocusSearch) {
-            self.quick_search.reset();
-            ui.open_dialog(dialogs::QUICK_SEARCH_DIALOG);
-        }
-        if ui.action(Command::OpenSettings) {
-            self.page = Page::Settings;
-        }
-        if ui.action(Command::GoHome) {
-            self.set_page(Page::Home);
-        }
-        if ui.action(Command::ToggleOnTop) {
-            self.settings.always_on_top = !self.settings.always_on_top;
-            ui.set_always_on_top(self.settings.always_on_top);
-            self.settings_dirty = true;
-        }
-        if ui.action(Command::CopyOutput)
-            && let Page::Tool(id) = self.page
-            && let Some(tool) = self.tools.get(&id)
-            && let Some(text) = tool.output_text()
-        {
-            ui.copy_text(text);
-            ui.toast(t!("common-copied")).success();
-        }
-
-        let prev_page = self.page;
-        let prev_sidebar_w = self.sidebar_w;
-
-        let mut home_events = home::HomeEvents::default();
-        let mut header_events = header::HeaderEvents::default();
-        let mut settings_changed = false;
-
-        let mut sidebar_w = self.sidebar_w;
-        ui.resizable(&mut sidebar_w)
-            .min(SIDEBAR_MIN_WIDTH)
-            .max(SIDEBAR_MAX_WIDTH)
-            .first(|ui| {
-                sidebar::show(ui, &mut self.page, &mut self.search, false, &self.settings);
-            })
-            .second(|ui| match self.page {
-                Page::Home => {
-                    home_events = home::show(ui, &self.settings, &self.detect);
-                }
-                Page::Settings => {
-                    settings_changed = settings_page::show(ui, &mut self.settings);
-                }
-                Page::Tool(id) => {
-                    let info = meta(id);
-                    let is_fav = self.settings.is_favorite(id);
-                    let pinned = self.settings.always_on_top;
-
-                    ui.column().fill().children(|ui| {
-                        header_events = header::tool_header(ui, info, is_fav, pinned);
+                ui.column().fill().children(|ui| {
+                    *header_events = header::tool_header(ui, info, is_fav, pinned, show_header_pin);
+                    let (_, body_resp) = ui.column().fill().children_with_response(|ui| {
                         ui.scroll().fill().px(24).py(20).gap(20).children(|ui| {
                             let settings_ref = &self.settings;
                             let nav_slot = &mut self.pending_nav;
@@ -308,29 +311,215 @@ impl App for FeatherKit {
                             });
                         });
                     });
-                }
-            });
+                    if body_resp.pressed() || body_resp.clicked() {
+                        *tool_interacted = true;
+                    }
+                });
+            }
+        }
+    }
+}
 
-        self.sidebar_w = sidebar_w;
+impl App for FeatherKit {
+    fn ui(&mut self, ui: &mut Ui<'_>) {
+        if self.first_frame {
+            self.apply_startup(ui);
+        }
+
+        let onboarding = !self.settings.welcome_shown;
+
+        // Global shortcuts (disabled while onboarding is open)
+        if !onboarding {
+            if ui.action(Command::FocusSearch) {
+                self.quick_search.reset();
+                ui.open_dialog(dialogs::QUICK_SEARCH_DIALOG);
+            }
+            if ui.action(Command::OpenSettings) {
+                self.flush_pending_recent_if_dwelled();
+                self.pending_recent = None;
+                self.page = Page::Settings;
+            }
+            if ui.action(Command::GoHome) {
+                self.flush_pending_recent_if_dwelled();
+                self.set_page(Page::Home);
+            }
+            if ui.action(Command::ToggleOnTop) {
+                self.settings.always_on_top = !self.settings.always_on_top;
+                ui.set_always_on_top(self.settings.always_on_top);
+                self.settings_dirty = true;
+            }
+            if ui.action(Command::ToggleSidebar) {
+                self.settings.sidebar_collapsed = !self.settings.sidebar_collapsed;
+                self.settings_dirty = true;
+            }
+            if ui.action(Command::CopyOutput)
+                && let Page::Tool(id) = self.page
+                && let Some(tool) = self.tools.get(&id)
+                && let Some(text) = tool.output_text()
+            {
+                ui.copy_text(text);
+                ui.toast(t!("common-copied")).success();
+                if self.pending_recent.is_some_and(|(pid, _)| pid == id) {
+                    self.pending_recent = None;
+                    self.commit_recent(id);
+                }
+            }
+        }
+
+        let use_custom_titlebar =
+            !self.settings.use_system_titlebar && window_chrome::supports_frameless();
+
+        let prev_page = self.page;
+        let prev_sidebar_w = self.sidebar_w;
+
+        let mut titlebar_events = titlebar::TitleBarEvents::default();
+        let mut welcome_events = welcome::WelcomeEvents::default();
+        let mut sidebar_events = sidebar::SidebarEvents::default();
+        let mut home_events = home::HomeEvents::default();
+        let mut header_events = header::HeaderEvents::default();
+        let mut settings_events = settings_page::SettingsEvents::default();
+        let mut tool_interacted = false;
+
+        let subtitle = if onboarding {
+            None
+        } else {
+            match self.page {
+                Page::Home => None,
+                Page::Settings => Some(t!("app-settings").to_string()),
+                Page::Tool(id) => Some(i18n::msg(meta(id).name_id).to_string()),
+            }
+        };
+
+        let border_color = ui.theme().border;
+
+        ui.column().fill().children(|ui| {
+            if use_custom_titlebar {
+                titlebar_events = titlebar::show(
+                    ui,
+                    self.settings.sidebar_collapsed,
+                    self.settings.always_on_top,
+                    onboarding,
+                    subtitle,
+                );
+            }
+
+            if onboarding {
+                welcome_events = welcome::show(ui, &mut self.settings);
+                return;
+            }
+
+            let show_brand_header = !use_custom_titlebar;
+            let show_header_pin = !use_custom_titlebar;
+
+            if self.settings.sidebar_collapsed {
+                ui.row().fill().children(|ui| {
+                    sidebar_events = sidebar::show(
+                        ui,
+                        &mut self.page,
+                        &mut self.search,
+                        &self.settings,
+                        show_brand_header,
+                    );
+                    ui.column().w(1).h_fill().bg(border_color).children(|_| {});
+                    ui.column().fill().children(|ui| {
+                        self.show_content(
+                            ui,
+                            show_header_pin,
+                            &mut home_events,
+                            &mut header_events,
+                            &mut settings_events,
+                            &mut tool_interacted,
+                        );
+                    });
+                });
+            } else {
+                let mut sidebar_w = self.sidebar_w;
+                ui.resizable(&mut sidebar_w)
+                    .min(SIDEBAR_MIN_WIDTH)
+                    .max(SIDEBAR_MAX_WIDTH)
+                    .first(|ui| {
+                        sidebar_events = sidebar::show(
+                            ui,
+                            &mut self.page,
+                            &mut self.search,
+                            &self.settings,
+                            show_brand_header,
+                        );
+                    })
+                    .second(|ui| {
+                        self.show_content(
+                            ui,
+                            show_header_pin,
+                            &mut home_events,
+                            &mut header_events,
+                            &mut settings_events,
+                            &mut tool_interacted,
+                        );
+                    });
+                self.sidebar_w = sidebar_w;
+            }
+        });
+
+        // Apply title bar events
+        if titlebar_events.toggle_pin {
+            self.settings.always_on_top = !self.settings.always_on_top;
+            ui.set_always_on_top(self.settings.always_on_top);
+            self.settings_dirty = true;
+        }
+
+        // Apply onboarding welcome screen events
+        if welcome_events.settings_changed {
+            self.settings_dirty = true;
+        }
+        if welcome_events.chrome_changed && !self.headless {
+            window_chrome::set_borderless(!self.settings.use_system_titlebar);
+        }
+
+        // Persist resized sidebar width
         if (self.sidebar_w - prev_sidebar_w).abs() > 0.5 {
             self.settings.sidebar_width = self.sidebar_w;
             self.settings_dirty = true;
         }
 
-        // Sync navigation triggered directly by sidebar_item
+        // Sync navigation triggered directly by sidebar items (defer recent recording to avoid
+        // casual sidebar clicks polluting Recent Tools)
         if self.page != prev_page {
+            self.flush_pending_recent_if_dwelled();
             match self.page {
                 Page::Tool(id) => {
-                    self.settings.push_recent(id);
+                    self.pending_recent = Some((id, Instant::now()));
                     self.settings.last_page = Some(id);
                     self.settings_dirty = true;
                 }
                 Page::Home => {
+                    self.pending_recent = None;
                     self.settings.last_page = None;
                     self.settings_dirty = true;
                 }
-                Page::Settings => {}
+                Page::Settings => {
+                    self.pending_recent = None;
+                }
             }
+        } else if let Page::Tool(id) = self.page {
+            // Promote a browsed tool into Recent once the user interacts with it or dwells on it.
+            if let Some((pending_id, started)) = self.pending_recent
+                && pending_id == id
+                && (tool_interacted || started.elapsed() >= RECENT_DWELL)
+            {
+                self.pending_recent = None;
+                self.commit_recent(id);
+            }
+        }
+
+        // Sidebar Recent dropdown events
+        if let Some(id) = sidebar_events.open_recent {
+            self.open_tool(id, None);
+        }
+        if sidebar_events.clear_recent {
+            self.settings.recent.clear();
+            self.pending_recent = None;
+            self.settings_dirty = true;
+            ui.toast(t!("settings-clear-recent-done")).success();
         }
 
         // Header button events
@@ -361,7 +550,14 @@ impl App for FeatherKit {
         }
 
         // Settings events
-        if settings_changed {
+        if settings_events.changed {
+            self.settings_dirty = true;
+        }
+        if settings_events.chrome_changed && !self.headless {
+            window_chrome::set_borderless(!self.settings.use_system_titlebar);
+        }
+        if settings_events.replay_welcome {
+            self.settings.welcome_shown = false;
             self.settings_dirty = true;
         }
 
@@ -370,12 +566,9 @@ impl App for FeatherKit {
             self.open_tool(target_id, Some(&payload));
         }
 
-        // Modal dialogs
-        if let Some(id) = dialogs::quick_search_dialog(ui, &mut self.quick_search) {
+        // Quick search modal dialog
+        if !onboarding && let Some(id) = dialogs::quick_search_dialog(ui, &mut self.quick_search) {
             self.open_tool(id, None);
-        }
-        if !self.settings.welcome_shown && dialogs::welcome_dialog(ui, &mut self.settings) {
-            self.settings_dirty = true;
         }
 
         // File drop hover overlay

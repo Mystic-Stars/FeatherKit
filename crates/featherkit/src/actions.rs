@@ -10,6 +10,7 @@ cpui::actions! {
         GoHome = "go-home",
         CopyOutput = "copy-output",
         ToggleOnTop = "toggle-on-top",
+        ToggleSidebar = "toggle-sidebar",
     }
 }
 
@@ -21,4 +22,5 @@ pub fn default_keymap() -> Keymap {
         .bind("alt-home", Command::GoHome)
         .bind("mod-shift-c", Command::CopyOutput)
         .bind("mod-shift-t", Command::ToggleOnTop)
+        .bind("mod-b", Command::ToggleSidebar)
 }

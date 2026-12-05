@@ -91,7 +91,7 @@ fn render_blocks(ui: &mut Ui<'_>, blocks: &[MdBlock]) {
                     .children(|ui| {
                         if !lang.is_empty() {
                             ui.row().w_fill().items_center().children(|ui| {
-                                ui.badge(lang);
+                                ui.badge(lang).primary();
                                 ui.spacer();
                                 w::copy_icon_button(ui, code);
                             });

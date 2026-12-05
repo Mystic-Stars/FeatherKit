@@ -18,12 +18,11 @@ pub fn tool_header(
     meta: &ToolMeta,
     is_favorite: bool,
     always_on_top: bool,
+    show_pin: bool,
 ) -> HeaderEvents {
     let mut ev = HeaderEvents::default();
     let t = ui.theme();
-    let icon_bg = t.accent.mix(t.background, 0.85);
-    let mut fav = is_favorite;
-    let mut pinned = always_on_top;
+    let icon_bg = t.accent.mix(t.background, 0.86);
 
     ui.row()
         .w_fill()
@@ -46,41 +45,49 @@ pub fn tool_header(
                 ui.text(i18n::msg(meta.desc_id)).text_sm().muted();
             });
             ui.row().gap(6).items_center().children(|ui| {
-                let fav_tip = if fav {
+                let fav_label = if is_favorite {
+                    t!("app-favorite-remove")
+                } else {
+                    t!("app-favorite-add")
+                };
+                let fav_tip = if is_favorite {
                     t!("app-favorite-remove")
                 } else {
                     t!("app-favorite-add")
                 };
                 if ui
-                    .toggle(&mut fav, fav_tip)
+                    .button(fav_label)
                     .icon(IconName::Star)
                     .icon_only()
-                    .tooltip(if is_favorite {
-                        t!("app-favorite-remove")
-                    } else {
-                        t!("app-favorite-add")
-                    })
-                    .changed()
+                    .tooltip(fav_tip)
+                    .when(is_favorite, |b| b.primary())
+                    .when(!is_favorite, |b| b.ghost())
+                    .clicked()
                 {
                     ev.toggle_favorite = true;
                 }
-                let pin_tip = if pinned {
-                    t!("app-pin-on")
-                } else {
-                    t!("app-pin-off")
-                };
-                if ui
-                    .toggle(&mut pinned, pin_tip)
-                    .icon(IconName::Pin)
-                    .icon_only()
-                    .tooltip(if always_on_top {
+                if show_pin {
+                    let pin_label = if always_on_top {
                         t!("app-pin-on")
                     } else {
                         t!("app-pin-off")
-                    })
-                    .changed()
-                {
-                    ev.toggle_pin = true;
+                    };
+                    let pin_tip = if always_on_top {
+                        t!("app-pin-on")
+                    } else {
+                        t!("app-pin-off")
+                    };
+                    if ui
+                        .button(pin_label)
+                        .icon(IconName::Pin)
+                        .icon_only()
+                        .tooltip(pin_tip)
+                        .when(always_on_top, |b| b.primary())
+                        .when(!always_on_top, |b| b.ghost())
+                        .clicked()
+                    {
+                        ev.toggle_pin = true;
+                    }
                 }
             });
         });

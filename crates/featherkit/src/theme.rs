@@ -13,8 +13,8 @@ use crate::settings::Settings;
 #[serde(rename_all = "kebab-case")]
 pub enum AccentPreset {
     #[default]
-    Indigo,
     Blue,
+    Indigo,
     Teal,
     Green,
     Orange,
@@ -25,8 +25,8 @@ pub enum AccentPreset {
 impl AccentPreset {
     /// All presets in display order.
     pub const ALL: &'static [AccentPreset] = &[
-        AccentPreset::Indigo,
         AccentPreset::Blue,
+        AccentPreset::Indigo,
         AccentPreset::Teal,
         AccentPreset::Green,
         AccentPreset::Orange,
@@ -37,8 +37,8 @@ impl AccentPreset {
     /// Primary accent color for this preset.
     pub const fn color(self) -> Color {
         match self {
-            AccentPreset::Indigo => Color::hex(0x4f46e5),
             AccentPreset::Blue => Color::hex(0x2563eb),
+            AccentPreset::Indigo => Color::hex(0x4f46e5),
             AccentPreset::Teal => Color::hex(0x0d9488),
             AccentPreset::Green => Color::hex(0x16a34a),
             AccentPreset::Orange => Color::hex(0xea580c),
@@ -50,8 +50,8 @@ impl AccentPreset {
     /// Short human-readable label (color name).
     pub const fn label(self) -> &'static str {
         match self {
-            AccentPreset::Indigo => "Indigo",
             AccentPreset::Blue => "Blue",
+            AccentPreset::Indigo => "Indigo",
             AccentPreset::Teal => "Teal",
             AccentPreset::Green => "Green",
             AccentPreset::Orange => "Orange",

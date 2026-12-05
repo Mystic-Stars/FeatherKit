@@ -1,14 +1,14 @@
 //! Color Converter with native Color Picker, WCAG contrast checker, and tint/shade ramp.
 
-use cpui::{Color, IconName, Ui, t};
+use cpui::{Color, CursorIcon, IconName, Ui, t};
 use featherkit_core::graphic::color::{Rgba8, parse_color};
 
 use crate::tools::{Tool, ToolCx};
 use crate::widgets as w;
 
 const SWATCH_PRESETS: [Color; 8] = [
-    Color::hex(0x4f46e5),
     Color::hex(0x2563eb),
+    Color::hex(0x4f46e5),
     Color::hex(0x0d9488),
     Color::hex(0x16a34a),
     Color::hex(0xeab308),
@@ -27,7 +27,7 @@ pub struct ColorTool {
 
 impl Default for ColorTool {
     fn default() -> Self {
-        let rgba = Rgba8::new(79, 70, 229, 255);
+        let rgba = Rgba8::new(37, 99, 235, 255);
         Self {
             picker_color: rgba_to_cpui(rgba),
             rgba,
@@ -203,6 +203,9 @@ impl Tool for ColorTool {
                         .rounded_md()
                         .hover(|s| s.opacity(0.85))
                         .children_with_response(|_| {});
+                    if resp.hovered() {
+                        ui.set_cursor(CursorIcon::Pointer);
+                    }
                     ui.tooltip(&resp, &hex);
                     if resp.clicked() {
                         picked_shade = Some(shade);

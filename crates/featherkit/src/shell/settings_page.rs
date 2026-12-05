@@ -3,9 +3,20 @@
 use cpui::{Appearance, IconName, Ui, t};
 
 use crate::settings::{AppearancePref, Settings};
-use crate::shell::header;
-use crate::theme::{self, AccentPreset};
+use crate::shell::{header, window_chrome};
+use crate::theme;
 use crate::widgets as w;
+
+/// Events emitted by the Settings page.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SettingsEvents {
+    /// Any setting value changed and should be saved.
+    pub changed: bool,
+    /// Window chrome preference changed (frameless <-> system title bar).
+    pub chrome_changed: bool,
+    /// User asked to view the first-start onboarding screen again.
+    pub replay_welcome: bool,
+}
 
 /// Resolves the system's preferred supported language tag (`zh-CN` or `en-US`).
 pub fn resolve_system_language() -> &'static str {
@@ -21,9 +32,9 @@ pub fn resolve_system_language() -> &'static str {
     "en-US"
 }
 
-/// Draws the full Settings page. Returns `true` if `settings` was modified.
-pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
-    let mut dirty = false;
+/// Draws the full Settings page and returns emitted interaction events.
+pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> SettingsEvents {
+    let mut ev = SettingsEvents::default();
     let mut retheme = false;
 
     ui.column().fill().children(|ui| {
@@ -45,7 +56,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                         ];
                         if ui.tabs(&mut settings.appearance, &choices).changed() {
                             ui.set_appearance(Appearance::from(settings.appearance));
-                            dirty = true;
+                            ev.changed = true;
                         }
                     },
                 );
@@ -56,28 +67,31 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                     t!("settings-accent"),
                     Some(t!("settings-accent-desc")),
                     |ui| {
-                        let fg = ui.theme().foreground;
-                        ui.row().gap(8).items_center().children(|ui| {
-                            for &preset in AccentPreset::ALL {
-                                let selected = settings.accent == preset;
-                                let (_, resp) = ui
-                                    .row()
-                                    .size(24, 24)
-                                    .rounded_full()
-                                    .bg(preset.color())
-                                    .when(selected, |s| s.ring(2, fg))
-                                    .hover(|s| s.opacity(0.85))
-                                    .children_with_response(|_| {});
-                                ui.tooltip(&resp, preset.label());
-                                if resp.clicked() && !selected {
-                                    settings.accent = preset;
-                                    retheme = true;
-                                    dirty = true;
-                                }
-                            }
-                        });
+                        if w::accent_picker(ui, &mut settings.accent) {
+                            retheme = true;
+                            ev.changed = true;
+                        }
                     },
                 );
+
+                if window_chrome::supports_frameless() {
+                    w::option_row(
+                        ui,
+                        IconName::FloatingWindow,
+                        t!("settings-window-frame"),
+                        Some(t!("settings-window-frame-desc")),
+                        |ui| {
+                            let modes = [
+                                (false, t!("settings-window-frameless")),
+                                (true, t!("settings-window-system")),
+                            ];
+                            if ui.tabs(&mut settings.use_system_titlebar, &modes).changed() {
+                                ev.chrome_changed = true;
+                                ev.changed = true;
+                            }
+                        },
+                    );
+                }
 
                 let font_size_display = settings.font_size.round() as u32;
                 w::option_row(
@@ -93,7 +107,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                             .changed()
                         {
                             retheme = true;
-                            dirty = true;
+                            ev.changed = true;
                         }
                         ui.text(format_args!("{:.0} px", settings.font_size))
                             .text_sm()
@@ -110,7 +124,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                     |ui| {
                         if ui.switch(&mut settings.compact, "").changed() {
                             retheme = true;
-                            dirty = true;
+                            ev.changed = true;
                         }
                     },
                 );
@@ -150,7 +164,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                                 }
                             }
                             ui.set_title(t!("app-title"));
-                            dirty = true;
+                            ev.changed = true;
                         }
                     },
                 );
@@ -165,7 +179,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                     Some(t!("settings-smart-detect-desc")),
                     |ui| {
                         if ui.switch(&mut settings.smart_detect, "").changed() {
-                            dirty = true;
+                            ev.changed = true;
                         }
                     },
                 );
@@ -181,7 +195,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                             Some(t!("settings-detect-startup-desc")),
                             |ui| {
                                 if ui.switch(&mut settings.detect_on_startup, "").changed() {
-                                    dirty = true;
+                                    ev.changed = true;
                                 }
                             },
                         );
@@ -194,7 +208,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                     Some(t!("settings-show-recent-desc")),
                     |ui| {
                         if ui.switch(&mut settings.show_recent, "").changed() {
-                            dirty = true;
+                            ev.changed = true;
                         }
                     },
                 );
@@ -207,7 +221,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                     |ui| {
                         if ui.switch(&mut settings.always_on_top, "").changed() {
                             ui.set_always_on_top(settings.always_on_top);
-                            dirty = true;
+                            ev.changed = true;
                         }
                     },
                 );
@@ -230,7 +244,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                         {
                             settings.recent.clear();
                             ui.toast(t!("settings-clear-recent-done")).success();
-                            dirty = true;
+                            ev.changed = true;
                         }
                     },
                 );
@@ -288,36 +302,47 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
                     },
                 );
 
-                ui.column()
-                    .w_fill()
-                    .p(14)
-                    .gap(8)
-                    .bg_surface()
-                    .bordered()
-                    .rounded_lg()
-                    .children(|ui| {
-                        ui.text(t!("settings-about-thanks")).text_sm().muted();
-                        ui.flow().gap(8).children(|ui| {
-                            if ui
-                                .button(t!("settings-link-cpui"))
-                                .link()
-                                .small()
-                                .icon_end(IconName::ExternalLink)
-                                .clicked()
-                            {
-                                let _ = open::that("https://cpui.io");
-                            }
-                            if ui
-                                .button(t!("settings-link-devtoys"))
-                                .link()
-                                .small()
-                                .icon_end(IconName::ExternalLink)
-                                .clicked()
-                            {
-                                let _ = open::that("https://devtoys.app");
-                            }
-                        });
+                w::option_row(
+                    ui,
+                    IconName::Sparkle,
+                    t!("settings-replay-welcome"),
+                    Some(t!("settings-replay-welcome-desc")),
+                    |ui| {
+                        if ui
+                            .button(t!("settings-replay-welcome-btn"))
+                            .outline()
+                            .small()
+                            .icon(IconName::ArrowRight)
+                            .clicked()
+                        {
+                            ev.replay_welcome = true;
+                        }
+                    },
+                );
+
+                ui.card().p(14).gap(8).children(|ui| {
+                    ui.text(t!("settings-about-thanks")).text_sm().muted();
+                    ui.flow().gap(8).children(|ui| {
+                        if ui
+                            .button(t!("settings-link-cpui"))
+                            .link()
+                            .small()
+                            .icon_end(IconName::ExternalLink)
+                            .clicked()
+                        {
+                            let _ = open::that("https://cpui.io");
+                        }
+                        if ui
+                            .button(t!("settings-link-devtoys"))
+                            .link()
+                            .small()
+                            .icon_end(IconName::ExternalLink)
+                            .clicked()
+                        {
+                            let _ = open::that("https://devtoys.app");
+                        }
                     });
+                });
             });
         });
     });
@@ -334,7 +359,7 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
     if confirmed {
         settings.favorites.clear();
         ui.toast(t!("settings-clear-favorites-done")).success();
-        dirty = true;
+        ev.changed = true;
     }
 
     if retheme {
@@ -342,5 +367,5 @@ pub fn show(ui: &mut Ui<'_>, settings: &mut Settings) -> bool {
         ui.set_themes(light, dark);
     }
 
-    dirty
+    ev
 }

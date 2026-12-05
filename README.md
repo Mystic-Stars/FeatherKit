@@ -30,6 +30,7 @@
 | `Alt+Home` | 返回主页 |
 | `Ctrl+Shift+C` | 复制当前工具主输出 |
 | `Ctrl+Shift+T` | 切换窗口置顶 |
+| `Ctrl+B` | 折叠 / 展开侧边栏 |
 
 ## 构建与打包 / Build & Packaging
 
@@ -52,7 +53,6 @@ cargo packager --release -p featherkit --formats nsis
 ## 文档 / Documentation
 
 - 开发规范：[AGENTS.md](AGENTS.md)
-- 实施计划与验收清单：[docs/PLAN.md](docs/PLAN.md)
 - 变更日志：[CHANGELOG.md](CHANGELOG.md)
 - 第三方许可声明：[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
