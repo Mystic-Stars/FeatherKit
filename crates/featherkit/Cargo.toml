@@ -1,0 +1,40 @@
+[package]
+name = "featherkit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description.workspace = true
+
+[dependencies]
+featherkit-core.workspace = true
+cpui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml = "1"
+dirs = "7"
+open = "5"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[package.metadata.packager]
+product-name = "FeatherKit"
+identifier = "dev.featherkit.app"
+description = "A lightweight, offline developer toolkit built with Rust and CPUI."
+long-description = """
+FeatherKit is a lightweight, fast, completely offline developer toolkit featuring converters,
+encoders/decoders, formatters, generators, graphics utilities, testers, and text tools."""
+authors = ["FeatherKit Contributors"]
+category = "DeveloperTool"
+icons = [
+    "../../assets/icons/128x128.png",
+    "../../assets/icons/256x256.png",
+    "../../assets/icons/512x512.png",
+    "../../assets/icons/icon.ico",
+]
+before-packaging-command = "cargo build --release -p featherkit"
+
+[package.metadata.packager.nsis]
+install-mode = "currentUser"
