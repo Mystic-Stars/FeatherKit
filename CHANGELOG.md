@@ -4,6 +4,14 @@ All notable changes to FeatherKit are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-05
+
+### Fixed
+- **Text Utilities**:
+  - Dynamically measure transform group labels via CPUI font metrics instead of using a fixed 96 px column width, preventing premature truncation (such as `大小写与命名...`) across locales, DPI scales, and larger font sizes, and align label row height with `control_height_sm` for balanced vertical centering with small action buttons.
+  - Localized all 10 case/naming conversion buttons (`en-US` and `zh-CN`) with canonical style tooltips (`UPPER`, `lower`, `camelCase`, `snake_case`, etc.).
+- **Tools i18n**: Localized Regex Tester flag tooltips (`(?i)`, `(?m)`, `(?s)`, `(?x)`, `(?U)`) and Color Converter WCAG contrast badges (`AA Large`, `Fail`).
+
 ## [0.2.2] - 2026-12-05
 
 ### Changed
