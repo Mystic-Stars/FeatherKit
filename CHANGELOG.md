@@ -4,6 +4,15 @@ All notable changes to FeatherKit are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-05
+
+### Changed
+- **Winc-aligned tab bar & silky drag-and-drop**:
+  - **Cursor-following tab drag**: 4 px drag threshold, top-layer lifted capsule with clean `tab_fill` (hover suppressed on other tabs), edge-vs-center multi-tab reordering without midpoint bounce, 150 ms cubic ease-out neighbor slides & drop settle, and edge auto-scroll (`32 px` zone, `600 px/s`) on overflowing strips.
+  - **Multi-select tabs & block drag**: `Ctrl`/`Cmd+Click` toggles selection and `Shift+Click` selects a range with soft half-fill highlighting; dragging any selected tab gathers the selection into a contiguous block and moves it smoothly as one unit.
+  - **Smooth open, close, and scroll animations**: 150 ms grow-in with delayed content reveal, 70 ms ghost fade-out followed by 150 ms collapse/slide, mouse-close width lock for rapid consecutive closing (`×` or middle-click) that releases smoothly when the pointer leaves the bar, and 125 ms smooth notched wheel gliding with physical-pixel snapping.
+  - **Visual & interaction polish**: Instant mouse-down tab switching, text-fitted tab widths measured via font metrics, enlarged 20×20 close hit area, 24 px quadratic overflow edge fades, pressed active state on the overflow dropdown button, middle-click press+release validation on the same tab, and right-click **Close tabs to the left** (plus batch actions for multi-selected tabs).
+
 ## [0.2.1] - 2026-12-05
 
 ### Added
