@@ -129,7 +129,7 @@ pub fn simulate_color(color: Rgba8, kind: ColorBlindnessKind) -> Rgba8 {
 pub fn simulate_image(src: &RgbaImage, kind: ColorBlindnessKind) -> RgbaImage {
     let m = kind.matrix();
     let mut out = Vec::with_capacity(src.rgba.len());
-    for px in src.rgba.chunks_exact(4) {
+    for px in src.rgba.as_chunks::<4>().0 {
         let r = srgb_to_linear(px[0]);
         let g = srgb_to_linear(px[1]);
         let b = srgb_to_linear(px[2]);
@@ -167,14 +167,14 @@ pub fn decode_png_rgba(bytes: &[u8]) -> CoreResult<RgbaImage> {
         png::ColorType::Rgba => raw.to_vec(),
         png::ColorType::Rgb => {
             let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
-            for px in raw.chunks_exact(3) {
+            for px in raw.as_chunks::<3>().0 {
                 out.extend_from_slice(&[px[0], px[1], px[2], 255]);
             }
             out
         }
         png::ColorType::GrayscaleAlpha => {
             let mut out = Vec::with_capacity((info.width * info.height * 4) as usize);
-            for px in raw.chunks_exact(2) {
+            for px in raw.as_chunks::<2>().0 {
                 out.extend_from_slice(&[px[0], px[0], px[0], px[1]]);
             }
             out
