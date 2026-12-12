@@ -15,12 +15,9 @@
      如确有原生组件无法满足的需求，先停下来在 PR/对话里说明并征得用户同意。
 2. **逻辑与界面分离。** 所有数据处理（编解码、格式化、生成、解析、检测）写在 `crates/featherkit-core`，
    该 crate **不得依赖 cpui**，必须有单元测试。`crates/featherkit` 只负责界面、状态与调度。
-3. **先查 API，再写代码。** CPUI 版本锁定为 **`=0.1.3`**。权威参考是本地 `ref/cpui`（已 checkout 到 tag `v0.1.3`）：
-   - 文档：`ref/cpui/docs/*.md`（中文版在 `ref/cpui/docs/zh-CN/`）
-   - 源码与 doc 示例：`ref/cpui/crates/cpui/src/ui/*.rs`（每个控件都有 `# Examples`）
-   - 示例程序：`ref/cpui/crates/cpui/examples/common/{gallery,catalog}.rs`
-   - ⚠️ cpui.io 官网与 GitHub main 分支可能**比 0.1.3 新**（如 `submenu`、`line_clamp`、`line_height`、`set_zoom`、
-     `drag_source`、`run_in_background` 等 0.1.3 **没有**）。不确定时用 `Select-String` 在 `ref/cpui/crates/cpui/src` 中检索确认。
+3. **先查 API，再写代码。** CPUI 版本锁定为 **`=0.2.1`**。以 Cargo 对应版本的源码和 [0.2.1 文档](https://docs.rs/cpui/0.2.1/cpui/) 为准。
+   - 用 `cargo metadata --format-version 1 --locked` 找到 `packages` 中 `cpui` 的 `manifest_path`，同级的 `src/ui/` 和 `examples/` 有控件源码与示例。
+   - 本地 `ref/cpui` 仍为 v0.1.3，只用于历史对照。迁移时查阅[对应版本的变更记录](https://github.com/DEEIX-AI/cpui/blob/v0.2.1/CHANGELOG.md)。
 4. **用户可见文本全部走 i18n。** 禁止在 UI 代码里硬编码中文或英文字符串（日志、调试输出、技术符号如 `JSON`/`SHA-256` 除外）。
    `locales/en-US/` 与 `locales/zh-CN/` 必须同步增删，测试 `translations_are_complete` 必须通过。
 5. **每次改动必须通过质量门**（见 §2），并在交付说明里写明跑了哪些命令、结果如何。
@@ -36,7 +33,7 @@
 | 项 | 选择 |
 |---|---|
 | 语言 | Rust，edition 2024，`rust-version = "1.89"` |
-| UI | `cpui = { version = "=0.1.3", features = ["png", "jpeg", "i18n"] }`（`IconName` 等由 `cpui` 直接导出） |
+| UI | `cpui = { version = "=0.2.1", features = ["png", "jpeg", "i18n"] }`（`IconName` 等由 `cpui` 直接导出） |
 | 国际化 | CPUI 内置 Fluent（`cpui::t!`、`cpui::i18n::{Translations, Message}`） |
 | 设置持久化 | `serde` + `toml` + `dirs`（`%APPDATA%\FeatherKit\settings.toml`） |
 | 窗口边框 | Windows 下通过 `windows-sys` 支持无边框自定义标题栏与系统边框实时切换 |
@@ -135,7 +132,7 @@ FeatherKit/
 
 ---
 
-## 6. CPUI 0.1.3 速查（已在源码中核对）
+## 6. CPUI 0.2.1 速查
 
 ```rust
 use cpui::{App, Options, Ui, IconName, Theme, Color, BaseColor, Appearance, Sizing, Style, FileDialog, Bitmap, Key, Keymap, Locale};
@@ -153,7 +150,9 @@ ui.title(x); ui.heading(x); ui.text(x).muted().text_sm().mono().font_medium().se
 ui.rich_text::<()>(|t| { t.text(".."); t.bold(".."); t.code(".."); });
 // 输入
 ui.text_input(&mut s).placeholder(..).icon(IconName::Search).clearable().small().password().read_only().autofocus()
-ui.textarea(&mut s).multiline(rows).read_only()          // 注意：行数固定，无 .h()；字体固定为 UI 字体
+ui.textarea(&mut s).multiline(rows).mono().read_only(); // 默认自动换行，可加 .no_wrap() 横向滚动
+ui.textarea(&mut s).h_fill(); // 父级有确定的可用高度时，也可以用 .h(height)
+ui.scroll_metrics(&resp); ui.text_selection(&resp); ui.select_text(&resp, start..end);
 ui.number_input(&mut n, 0..=64).step(1); ui.slider(&mut v, 0.0..=1.0);
 ui.select(&mut v, &[(v1, "A"), (v2, "B")]); ui.combobox(&mut v, &opts).placeholder(..);
 ui.tabs(&mut v, &opts).line(); ui.toggle_group(&mut opt_v).children(|g| { g.item(V::A, "A").icon(IconName::X); });
@@ -177,6 +176,7 @@ ui.theme(); ui.set_themes(l, d); ui.set_appearance(a); ui.set_language("zh-CN");
 ui.copy_text(s); ui.clipboard_text(); ui.window_size(); ui.available_width(); ui.dropped_files(); ui.files_hovering();
 ui.show_file_dialog(key, FileDialog::open_file().filter("JSON", &["json"])); ui.file_dialog_result(key);
 ui.focus(&resp); ui.key(k, |ui| ..); ui.waker(); ui.request_repaint(); ui.set_always_on_top(b); ui.image(&bitmap).size(w,h);
+ui.minimize_window(); ui.set_window_maximized(!ui.window_maximized()); ui.request_close();
 Bitmap::from_rgba(w, h, rgba) / Bitmap::from_png(bytes) / Bitmap::from_jpeg(bytes)
 cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动态 id 用 Message
 ```
@@ -193,13 +193,15 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 8. 动态增删的列表项必须 `ui.key(stable_id, |ui| …)`。
 9. 剪贴板只在用户操作时读取（粘贴按钮、启动时一次检测），**禁止每帧读**。
 10. 被借用的字段：先拷贝到局部变量绑定控件，结束后写回。
-11. `textarea` 没有高度 API，只能 `.multiline(rows)`；`io_split` 已自动让文本框填满可视区，自定义布局用 `widgets::fit_rows(ui, key, panels, min, |ui, rows| …)`（按上一帧实测几何收敛行数），不要手写像素预留。
-12. 文本输入无法使用等宽字体；需要等宽展示（如十六进制、对齐表格）时用只读 `ui.text(..).mono().selectable()` 放在 `scroll()` 卡片里。
-13. 文件对话框非阻塞：本帧 `show_file_dialog`，之后某帧 `file_dialog_result` 才返回结果，取消则永远无结果。
+11. `textarea` 支持 `.multiline(rows)`、`.max_rows(n)`、`.h(..)` 和 `.h_fill()`。显式高度会覆盖自动增长。工具正文位于可滚动容器中，沿用 `io_split` / `widgets::fit_rows` 按可视区分配整行。
+12. 多行框原生支持滚轮、触控、滚动条、等宽字体和编辑菜单。复用 `input_panel` / `output_panel`，保留自动换行开关；无需再套滚动容器或每帧重设滚动位置。
+13. 文件对话框非阻塞，`file_dialog_result` 只返回选中的路径。需要区分取消和不可用时用 `file_dialog_outcome`。
 14. `select/tabs/combobox` 的值类型要求 `PartialEq + Clone`；工具内选项枚举一律 `#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]`。
 15. `ui.dialog` 固定 512 宽且居中；需要其他尺寸/位置的模态面板用 `widgets::modal`（`ui.overlay(Place::Fill)` + 遮罩 + 卡片，Esc/点外部关闭）。
-16. `.overflow_hidden()` 按矩形裁剪，不跟随圆角：圆角卡片里铺满边缘的子块要自己带同样的圆角（见设置面板的两栏）。
+16. `.overflow_hidden()` 支持圆角裁剪。`Style::radius` 已改为 `Corners`，统一半径仍可用 `.rounded(r)`，分角可用 `.rounded_tl(r)` 等。
 17. 过渡（`ui.animate`、弹层淡入）按真实时间推进，每帧最多 1/15 s；离屏测试固定 `ctx.input.time` 或按间隔多画几帧。
+18. 0.2 的 `.icon(..)` / `.icon_end(..)` 接受 `impl Into<IconSource>`，直接传 `IconName` 以避免 `.into()` 类型推断歧义。已移除 `Ui::custom` 和 `CustomOptions`，继续遵守 §0 的原生组件约束。
+19. 标签中键事件使用 `ui.input().middle_pressed` / `middle_released`。Windows 实时边框切换只对子类化的当前 CPUI 窗口生效，通过 `ui.window_handle()` 获取句柄。
 
 ---
 
@@ -287,5 +289,5 @@ cpui::t!("id", count = n); cpui::i18n::Message::new(dynamic_static_id)  // 动�
 
 ## 13. 参考
 
-- CPUI 0.1.3 本地文档与源码：`ref/cpui/docs/`、`ref/cpui/crates/cpui/src/`（以本地 `v0.1.3` 源码为准）
+- [CPUI 0.2.1 文档与源码](https://docs.rs/cpui/0.2.1/cpui/) 和 [版本变更记录](https://github.com/DEEIX-AI/cpui/blob/v0.2.1/CHANGELOG.md)
 - CPUI 官网：https://cpui.io

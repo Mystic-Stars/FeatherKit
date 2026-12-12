@@ -76,6 +76,7 @@ common-close = Close
 common-config = Configuration
 common-input = Input
 common-output = Output
+common-wrap-lines = Wrap lines
 common-result = Result
 common-paste = Paste
 common-copy = Copy

@@ -10,7 +10,7 @@
 [![Release](https://github.com/Mystic-Stars/FeatherKit/actions/workflows/release.yml/badge.svg)](https://github.com/Mystic-Stars/FeatherKit/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-[下载最新版本](https://github.com/Mystic-Stars/FeatherKit/releases/latest) · [更新日志](CHANGELOG.md) · [问题反馈](https://github.com/Mystic-Stars/FeatherKit/issues)
+[下载最新版本](https://github.com/Mystic-Stars/FeatherKit/releases/latest) · [更新日志](CHANGELOG.md) · [更新路线图](ROADMAP.md) · [问题反馈](https://github.com/Mystic-Stars/FeatherKit/issues)
 
 </div>
 
@@ -27,6 +27,7 @@
 - Rust + [CPUI](https://cpui.io) 纯原生渲染，单文件可执行，无 WebView / Electron 与后台常驻
 - 内置 33 个本地离线工具，默认不发起网络请求（仅在手动检查更新时访问 GitHub Releases 并校验 SHA-256）
 - 支持多标签页（拖拽重排、中键关闭、`Ctrl+1–9` 切换、关闭恢复）、剪贴板智能识别（`Ctrl+Shift+V`）、`Ctrl+K` 快速搜索、文件拖放与工具间“发送到…”
+- 多行输入和输出采用等宽字体，可分别滚动。点击面板标题栏的 ↵ 切换自动换行，关闭后可以横向查看长行
 - 内置四套浅色 / 深色配色（晴昼、宣纸、夜航、远山），支持中英文与无边框 / 系统窗口实时切换
 
 ## 界面预览

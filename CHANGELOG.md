@@ -4,6 +4,16 @@ All notable changes to FeatherKit are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-12
+
+### Fixed
+- Multiline inputs and read-only outputs now scroll independently with the wheel, touchpad or scrollbar, even inside a scrollable tool page.
+
+### Changed
+- Upgraded CPUI, CPUI Render and CPUI Icons from 0.1.3 to 0.2.1. Text editing gains native undo, redo and context menus.
+- Shared text panels now use a monospace font. Each panel has its own wrap toggle, with wrapping on by default and horizontal scrolling available when off.
+- The title bar and tabs now use CPUI window controls, native window handles and middle-button events. Windows still supports switching between system and custom frames at runtime.
+
 ## [0.2.4] - 2026-12-05
 
 ### Fixed

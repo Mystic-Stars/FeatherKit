@@ -60,7 +60,6 @@ pub struct FeatherKit {
     pending_nav: Option<(ToolId, String)>,
     pending_recent: Option<(ToolId, Instant)>,
     closed_tabs: Vec<ToolId>,
-    pending_middle_click: bool,
     tool_body_h: f32,
     updater: UpdateManager,
     first_frame: bool,
@@ -107,7 +106,6 @@ impl FeatherKit {
             pending_nav: None,
             pending_recent: None,
             closed_tabs: Vec::new(),
-            pending_middle_click: false,
             tool_body_h: 0.0,
             updater: UpdateManager::default(),
             first_frame: true,
@@ -128,12 +126,6 @@ impl FeatherKit {
     #[doc(hidden)]
     pub fn set_update_state_for_test(&mut self, state: updater::UpdateState) {
         self.updater.set_state_for_test(state);
-    }
-
-    /// Simulates a middle mouse click for offscreen interaction tests.
-    #[doc(hidden)]
-    pub fn trigger_middle_click_for_test(&mut self) {
-        self.pending_middle_click = true;
     }
 
     /// Opens a tool and passes sample text into it (used by automated tests).
@@ -228,7 +220,7 @@ impl FeatherKit {
             ui.set_always_on_top(true);
         }
         if !self.headless {
-            window_chrome::attach_and_apply(!self.settings.use_system_titlebar);
+            window_chrome::set_borderless(ui, !self.settings.use_system_titlebar);
             updater::cleanup_old_binary();
             if self.settings.check_updates_on_startup {
                 self.updater.start_check(ui, false);
@@ -592,12 +584,10 @@ impl FeatherKit {
     }
 
     /// Draws the content card: the tab bar, then the start page or the current tool.
-    #[allow(clippy::too_many_arguments)]
     fn show_content(
         &mut self,
         ui: &mut Ui<'_>,
         show_sidebar_expand: bool,
-        middle: tabs::MiddleInput,
         home_events: &mut home::HomeEvents,
         header_events: &mut header::HeaderEvents,
         tab_events: &mut tabs::TabEvents,
@@ -607,24 +597,17 @@ impl FeatherKit {
             .closed_tabs
             .iter()
             .any(|id| !self.settings.open_tabs.contains(id));
-        *tab_events = tabs::show(
-            ui,
-            self.page,
-            &self.settings.open_tabs,
-            middle,
-            can_reopen,
-            |ui| {
-                if show_sidebar_expand {
-                    ui.button(t!("app-sidebar-expand"))
-                        .ghost()
-                        .icon(IconName::SidebarCollapsed)
-                        .icon_only()
-                        .tooltip(t!("app-sidebar-expand"))
-                        .action(Command::ToggleSidebar);
-                    ui.row().w(4).children(|_| {});
-                }
-            },
-        );
+        *tab_events = tabs::show(ui, self.page, &self.settings.open_tabs, can_reopen, |ui| {
+            if show_sidebar_expand {
+                ui.button(t!("app-sidebar-expand"))
+                    .ghost()
+                    .icon(IconName::SidebarCollapsed)
+                    .icon_only()
+                    .tooltip(t!("app-sidebar-expand"))
+                    .action(Command::ToggleSidebar);
+                ui.row().w(4).children(|_| {});
+            }
+        });
         match self.page {
             Page::Home => {
                 *home_events = home::show(ui, &self.settings, &self.detect);
@@ -636,6 +619,7 @@ impl FeatherKit {
                 let (_, body_resp) = ui.column().fill().children_with_response(|ui| {
                     ui.scroll()
                         .fill()
+                        .scrollbar(cpui::Scrollbar::Scroll)
                         .px(BODY_PAD_X)
                         .pt(BODY_PAD_TOP)
                         .pb(BODY_PAD_BOTTOM)
@@ -831,17 +815,6 @@ impl App for FeatherKit {
         let mut status_events = status_bar::StatusEvents::default();
         let mut tool_interacted = false;
 
-        let (middle_pressed, middle_released) = if self.headless {
-            (false, false)
-        } else {
-            window_chrome::take_middle_events()
-        };
-        let middle = tabs::MiddleInput {
-            pressed: middle_pressed,
-            released: middle_released,
-            instant_click: std::mem::take(&mut self.pending_middle_click),
-        };
-
         let t = ui.theme();
         let collapsed = self.settings.sidebar_collapsed;
         let shown = ui.animate("sidebar-shown", if collapsed { 0.0 } else { 1.0 });
@@ -910,7 +883,6 @@ impl App for FeatherKit {
                             self.show_content(
                                 ui,
                                 collapsed && !use_custom_titlebar,
-                                middle,
                                 &mut home_events,
                                 &mut header_events,
                                 &mut tab_events,
@@ -954,7 +926,7 @@ impl App for FeatherKit {
             self.settings_dirty = true;
         }
         if welcome_events.chrome_changed && !self.headless {
-            window_chrome::set_borderless(!self.settings.use_system_titlebar);
+            window_chrome::set_borderless(ui, !self.settings.use_system_titlebar);
         }
 
         // Persist resized sidebar width
@@ -1108,7 +1080,7 @@ impl App for FeatherKit {
                 self.settings_dirty = true;
             }
             if settings_events.chrome_changed && !self.headless {
-                window_chrome::set_borderless(!self.settings.use_system_titlebar);
+                window_chrome::set_borderless(ui, !self.settings.use_system_titlebar);
             }
             if settings_events.replay_welcome {
                 self.settings_open = false;

@@ -76,6 +76,7 @@ common-close = 关闭
 common-config = 配置
 common-input = 输入
 common-output = 输出
+common-wrap-lines = 自动换行
 common-result = 结果
 common-paste = 粘贴
 common-copy = 复制

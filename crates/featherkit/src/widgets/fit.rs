@@ -1,7 +1,7 @@
 //! Viewport-fitted multiline text area sizing.
 //!
-//! `textarea` only accepts a row count, so layouts that should fill the visible tool area measure
-//! last frame's geometry and refine the count until their bottom edge meets the viewport bottom.
+//! The outer scroll area has no fixed content height for `h_fill`. Fit whole text rows to
+//! its viewport while leaving any following controls reachable by scrolling the tool page.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -35,7 +35,7 @@ pub fn set_viewport(content_top: f32, visible_h: f32) {
 /// Exact vertical advance of one multiline `textarea` row, matching CPUI's `wrap::line_advance`.
 pub fn row_advance(ui: &Ui<'_>) -> f32 {
     let size = ui.theme().font_size;
-    let m = ui.font_system().metrics(Font::ui(size));
+    let m = ui.font_system().metrics(Font::mono(size));
     let line = (m.ascent + m.descent).ceil();
     (size * 1.5).max(line).round().max(1.0)
 }

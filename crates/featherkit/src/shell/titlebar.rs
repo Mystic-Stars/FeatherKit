@@ -114,7 +114,7 @@ fn brand(ui: &mut Ui<'_>) {
 /// Minimize / maximize-restore / close, styled like Winc's top-bar buttons: a light fill on
 /// hover, and red with a white glyph for close.
 fn caption_buttons(ui: &mut Ui<'_>) {
-    let maximized = window_chrome::is_maximized();
+    let maximized = ui.window_maximized();
     let (max_icon, max_label) = if maximized {
         (IconName::WindowRestore, t!("app-window-restore"))
     } else {
@@ -125,23 +125,25 @@ fn caption_buttons(ui: &mut Ui<'_>) {
         .ghost()
         .icon(IconName::Minus)
         .icon_only()
+        .tab_stop(false)
         .tooltip(t!("app-window-minimize"))
         .clicked()
     {
-        window_chrome::minimize();
+        ui.minimize_window();
     }
     if ui
         .button(&max_label)
         .ghost()
         .icon(max_icon)
         .icon_only()
+        .tab_stop(false)
         .tooltip(&max_label)
         .clicked()
     {
-        window_chrome::toggle_maximize();
+        ui.set_window_maximized(!maximized);
     }
     if close_button(ui) {
-        ui.close_window();
+        ui.request_close();
     }
 }
 
@@ -164,6 +166,7 @@ fn close_button(ui: &mut Ui<'_>) -> bool {
         .children_with_response(|ui| {
             ui.icon(IconName::Close).size(14).text_color(color);
         });
+    ui.tooltip(&resp, t!("common-close"));
     let hovered = resp.hovered();
     if hovered != was_hovered {
         CLOSE_HOVER.with(|c| c.set(hovered));

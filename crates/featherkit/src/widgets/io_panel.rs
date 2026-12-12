@@ -146,6 +146,23 @@ pub fn status_line(ui: &mut Ui<'_>, valid: Option<bool>, text: Option<&str>) {
     }
 }
 
+/// Each panel keeps its own display preference without changing the underlying text.
+fn wrap_toggle(ui: &mut Ui<'_>) -> bool {
+    let mut wrap = ui.local("wrap", || true);
+    let label = t!("common-wrap-lines");
+    if ui
+        .toggle(&mut wrap, &label)
+        .small()
+        .icon(IconName::ReturnKey)
+        .icon_only()
+        .tooltip(&label)
+        .changed()
+    {
+        ui.local_mut("wrap", || true, |state| *state = wrap);
+    }
+    wrap
+}
+
 /// Renders an editable input panel with Paste, Open File, and Clear toolbar buttons.
 pub fn input_panel(
     ui: &mut Ui<'_>,
@@ -174,11 +191,13 @@ pub fn input_panel(
     }
 
     ui.column().w_fill().gap(PANEL_GAP).children(|ui| {
+        let mut wrap = true;
         panel_header(
             ui,
-            title,
+            &title,
             |_| {},
             |ui| {
+                wrap = wrap_toggle(ui);
                 if ui
                     .button(t!("common-paste"))
                     .ghost()
@@ -225,6 +244,9 @@ pub fn input_panel(
         if ui
             .textarea(value)
             .multiline(rows)
+            .mono()
+            .when(!wrap, |editor| editor.no_wrap())
+            .aria_label(title)
             .placeholder(t!("common-input-placeholder"))
             .changed()
         {
@@ -267,11 +289,13 @@ pub fn output_panel(
     let stats = spec.stats.then_some(output);
 
     ui.column().w_fill().gap(PANEL_GAP).children(|ui| {
+        let mut wrap = true;
         panel_header(
             ui,
-            title,
+            &title,
             |ui| status_line(ui, valid, stats),
             |ui| {
+                wrap = wrap_toggle(ui);
                 if ui
                     .button(t!("common-copy"))
                     .ghost()
@@ -305,6 +329,9 @@ pub fn output_panel(
         );
         ui.textarea(&mut preview)
             .multiline(rows)
+            .mono()
+            .when(!wrap, |editor| editor.no_wrap())
+            .aria_label(title)
             .read_only()
             .placeholder(t!("common-output-placeholder"));
         if truncated {

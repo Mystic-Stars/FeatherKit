@@ -21,96 +21,26 @@ pub const fn needs_window_buttons() -> bool {
 #[cfg(target_os = "windows")]
 mod imp {
     use std::ffi::c_void;
-    use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
+    use cpui::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows_sys::Win32::Graphics::Dwm::{
         DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmExtendFrameIntoClientArea,
         DwmSetWindowAttribute,
     };
     use windows_sys::Win32::Graphics::Gdi::{
-        GetMonitorInfoW, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
     };
-    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
     use windows_sys::Win32::UI::Controls::MARGINS;
     use windows_sys::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        EnumThreadWindows, GW_OWNER, GWL_STYLE, GetClassNameW, GetSystemMetrics, GetWindow,
-        GetWindowLongW, GetWindowRect, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTLEFT, HTRIGHT,
+        GetSystemMetrics, GetWindowRect, HTBOTTOM, HTBOTTOMLEFT, HTBOTTOMRIGHT, HTLEFT, HTRIGHT,
         HTTOP, HTTOPLEFT, HTTOPRIGHT, IsZoomed, NCCALCSIZE_PARAMS, SM_CXFRAME, SM_CXPADDEDBORDER,
-        SM_CYFRAME, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, ShowWindow, WM_MBUTTONDOWN,
-        WM_MBUTTONUP, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST, WS_CAPTION,
-        WS_THICKFRAME,
+        SM_CYFRAME, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+        SetWindowPos, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCDESTROY, WM_NCHITTEST,
     };
 
     const SUBCLASS_ID: usize = 0xFE47_0001;
-
-    static ATTACHED_HWND: AtomicIsize = AtomicIsize::new(0);
-    static BORDERLESS: AtomicBool = AtomicBool::new(false);
-    static MIDDLE_PRESSED: AtomicBool = AtomicBool::new(false);
-    static MIDDLE_RELEASED: AtomicBool = AtomicBool::new(false);
-
-    struct FindState {
-        exact: HWND,
-        fallback: HWND,
-    }
-
-    unsafe extern "system" fn enum_thread_proc(hwnd: HWND, lparam: LPARAM) -> i32 {
-        // SAFETY: `lparam` points to a valid `FindState` on `find_main_hwnd`'s stack frame.
-        let state = unsafe { &mut *(lparam as *mut FindState) };
-
-        // Skip owned windows (dialogs, tooltips, IME helpers).
-        // SAFETY: Win32 query on enumerated window handle.
-        if !unsafe { GetWindow(hwnd, GW_OWNER) }.is_null() {
-            return 1;
-        }
-
-        // SAFETY: Win32 style query on enumerated window handle.
-        let style = unsafe { GetWindowLongW(hwnd, GWL_STYLE) } as u32;
-        if (style & WS_CAPTION) == 0 || (style & WS_THICKFRAME) == 0 {
-            return 1;
-        }
-
-        let mut class_buf = [0u16; 64];
-        // SAFETY: Valid buffer passed to `GetClassNameW`.
-        let len = unsafe { GetClassNameW(hwnd, class_buf.as_mut_ptr(), class_buf.len() as i32) };
-        if len > 0 {
-            let class_name = String::from_utf16_lossy(&class_buf[..len as usize]);
-            if class_name == "Window Class" {
-                state.exact = hwnd;
-                return 0;
-            }
-        }
-        if state.fallback.is_null() {
-            state.fallback = hwnd;
-        }
-        1
-    }
-
-    fn find_main_hwnd() -> HWND {
-        let mut state = FindState {
-            exact: std::ptr::null_mut(),
-            fallback: std::ptr::null_mut(),
-        };
-        // SAFETY: Enumerates windows owned by the current UI thread with stack-local `FindState`.
-        unsafe {
-            EnumThreadWindows(
-                GetCurrentThreadId(),
-                Some(enum_thread_proc),
-                (&mut state as *mut FindState) as LPARAM,
-            );
-        }
-        if !state.exact.is_null() {
-            state.exact
-        } else {
-            state.fallback
-        }
-    }
-
-    fn current_hwnd() -> HWND {
-        ATTACHED_HWND.load(Ordering::Acquire) as HWND
-    }
 
     unsafe extern "system" fn subclass_proc(
         hwnd: HWND,
@@ -121,33 +51,11 @@ mod imp {
         _ref_data: usize,
     ) -> LRESULT {
         if msg == WM_NCDESTROY {
-            ATTACHED_HWND.store(0, Ordering::Release);
-            MIDDLE_PRESSED.store(false, Ordering::Release);
-            MIDDLE_RELEASED.store(false, Ordering::Release);
             // SAFETY: Removing our own subclass when the window is destroyed.
             unsafe {
                 RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);
                 return DefSubclassProc(hwnd, msg, wparam, lparam);
             }
-        }
-
-        if msg == WM_MBUTTONDOWN {
-            MIDDLE_PRESSED.store(true, Ordering::Release);
-            // SAFETY: Requests a repaint of our own client area so the UI reads the event.
-            unsafe {
-                InvalidateRect(hwnd, std::ptr::null(), 0);
-            }
-        } else if msg == WM_MBUTTONUP {
-            MIDDLE_RELEASED.store(true, Ordering::Release);
-            // SAFETY: Requests a repaint of our own client area so the UI reads the event.
-            unsafe {
-                InvalidateRect(hwnd, std::ptr::null(), 0);
-            }
-        }
-
-        if !BORDERLESS.load(Ordering::Acquire) {
-            // SAFETY: Forwarding to the original window procedure chain.
-            return unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
         }
 
         match msg {
@@ -233,14 +141,26 @@ mod imp {
         }
     }
 
-    fn apply_frame(hwnd: HWND, borderless: bool) {
-        if hwnd.is_null() {
+    /// Updates frameless vs system frame mode at runtime for the current CPUI window.
+    pub fn set_borderless(ui: &cpui::Ui<'_>, borderless: bool) {
+        let Ok(handle) = ui.window_handle() else {
             return;
-        }
-        BORDERLESS.store(borderless, Ordering::Release);
+        };
+        let RawWindowHandle::Win32(win32) = handle.as_raw() else {
+            return;
+        };
+        let hwnd = win32.hwnd.get() as HWND;
 
-        // SAFETY: Configures DWM shadow/corner attributes and forces non-client recalculation.
+        // SAFETY: CPUI lends us this thread's live window throughout the frame.
+        // Only the frameless mode needs our subclass. It also removes itself on WM_NCDESTROY.
         unsafe {
+            if borderless {
+                if SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0) == 0 {
+                    return;
+                }
+            } else {
+                RemoveWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID);
+            }
             let corner = DWMWCP_ROUND;
             let _ = DwmSetWindowAttribute(
                 hwnd,
@@ -275,115 +195,11 @@ mod imp {
             );
         }
     }
-
-    pub fn attach_and_apply(borderless: bool) {
-        if !current_hwnd().is_null() {
-            set_borderless(borderless);
-            return;
-        }
-        let hwnd = find_main_hwnd();
-        if hwnd.is_null() {
-            return;
-        }
-        // SAFETY: Attaches our subclass to the main window created by winit on this thread.
-        let ok = unsafe { SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0) } != 0;
-        if ok {
-            ATTACHED_HWND.store(hwnd as isize, Ordering::Release);
-            apply_frame(hwnd, borderless);
-        }
-    }
-
-    pub fn set_borderless(borderless: bool) {
-        let hwnd = current_hwnd();
-        if hwnd.is_null() {
-            attach_and_apply(borderless);
-            return;
-        }
-        apply_frame(hwnd, borderless);
-    }
-
-    pub fn is_maximized() -> bool {
-        let hwnd = current_hwnd();
-        if hwnd.is_null() {
-            return false;
-        }
-        // SAFETY: Queries whether `hwnd` is maximized.
-        unsafe { IsZoomed(hwnd) != 0 }
-    }
-
-    pub fn minimize() {
-        let hwnd = current_hwnd();
-        if !hwnd.is_null() {
-            // SAFETY: Minimizes the application's own window.
-            unsafe {
-                ShowWindow(hwnd, SW_MINIMIZE);
-            }
-        }
-    }
-
-    pub fn toggle_maximize() {
-        let hwnd = current_hwnd();
-        if !hwnd.is_null() {
-            // SAFETY: Toggles maximized / restored state on the application's own window.
-            unsafe {
-                let cmd = if IsZoomed(hwnd) != 0 {
-                    SW_RESTORE
-                } else {
-                    SW_MAXIMIZE
-                };
-                ShowWindow(hwnd, cmd);
-            }
-        }
-    }
-
-    pub fn take_middle_events() -> (bool, bool) {
-        (
-            MIDDLE_PRESSED.swap(false, Ordering::AcqRel),
-            MIDDLE_RELEASED.swap(false, Ordering::AcqRel),
-        )
-    }
 }
 
+#[cfg(target_os = "windows")]
+pub use imp::set_borderless;
+
+/// Other platforms configure the native frame at window creation.
 #[cfg(not(target_os = "windows"))]
-mod imp {
-    pub fn attach_and_apply(_borderless: bool) {}
-    pub fn set_borderless(_borderless: bool) {}
-    pub fn is_maximized() -> bool {
-        false
-    }
-    pub fn minimize() {}
-    pub fn toggle_maximize() {}
-    pub fn take_middle_events() -> (bool, bool) {
-        (false, false)
-    }
-}
-
-/// Attaches to the main native window (once) and applies the requested borderless state.
-pub fn attach_and_apply(borderless: bool) {
-    imp::attach_and_apply(borderless);
-}
-
-/// Updates frameless vs system frame mode at runtime.
-pub fn set_borderless(borderless: bool) {
-    imp::set_borderless(borderless);
-}
-
-/// Returns whether the main window is currently maximized.
-pub fn is_maximized() -> bool {
-    imp::is_maximized()
-}
-
-/// Minimizes the main window.
-pub fn minimize() {
-    imp::minimize();
-}
-
-/// Toggles the main window between maximized and restored states.
-pub fn toggle_maximize() {
-    imp::toggle_maximize();
-}
-
-/// Consumes pending middle mouse button `(pressed, released)` events from the native window proc.
-pub fn take_middle_events() -> (bool, bool) {
-    imp::take_middle_events()
-}
+pub fn set_borderless(_ui: &cpui::Ui<'_>, _borderless: bool) {}

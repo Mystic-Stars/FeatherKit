@@ -1,4 +1,4 @@
-//! FeatherKit GUI crate built on CPUI 0.1.3.
+//! FeatherKit GUI crate built on CPUI.
 
 pub mod actions;
 pub mod app;

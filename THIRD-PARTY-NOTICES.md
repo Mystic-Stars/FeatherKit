@@ -6,7 +6,7 @@ FeatherKit is licensed under the GNU General Public License v3.0 or later (`GPL-
 
 | Crate | Purpose | License |
 |---|---|---|
-| `cpui` (v0.1.3) | Native CPU-rendered desktop UI framework & icons | Apache-2.0 |
+| `cpui` (v0.2.1) | Native CPU-rendered desktop UI framework & icons | Apache-2.0 |
 | `serde`, `serde_json` | JSON serialization & parsing | MIT / Apache-2.0 |
 | `serde_yaml_ng` | YAML serialization & parsing | MIT / Apache-2.0 |
 | `toml`, `dirs`, `open` | Settings persistence & OS integration | MIT / Apache-2.0 |

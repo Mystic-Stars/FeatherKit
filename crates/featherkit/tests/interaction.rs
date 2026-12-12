@@ -1,4 +1,4 @@
-//! Offscreen interaction tests for the window shell: modal panels, tabs and the sidebar splitter.
+//! Offscreen interaction tests for the window shell and tool editors.
 
 use std::time::{Duration, Instant};
 
@@ -232,10 +232,25 @@ fn tab_middle_click_closes_hovered_tab() {
     h.frames(3);
     assert_eq!(h.app.settings().open_tabs, vec![ToolId::Hash, ToolId::Uuid]);
 
-    // Hover over the first tab (Hash) and trigger a middle click.
+    // Pressing on Hash and releasing on UUID must leave both tabs open.
     h.ctx.input.pointer = Some((335.0, 60.0));
+    h.ctx.input.middle_pressed = true;
+    h.ctx.input.middle_down = true;
     h.frames(1);
-    h.app.trigger_middle_click_for_test();
+    h.ctx.input.pointer = Some((550.0, 60.0));
+    h.ctx.input.middle_released = true;
+    h.ctx.input.middle_down = false;
+    h.frames(1);
+    assert_eq!(h.app.settings().open_tabs, vec![ToolId::Hash, ToolId::Uuid]);
+
+    // Press and release over the same tab to close it without activating it.
+    h.ctx.input.pointer = Some((335.0, 60.0));
+    h.ctx.input.middle_pressed = true;
+    h.ctx.input.middle_down = true;
+    h.frames(1);
+    assert_eq!(h.app.settings().open_tabs, vec![ToolId::Hash, ToolId::Uuid]);
+    h.ctx.input.middle_released = true;
+    h.ctx.input.middle_down = false;
     h.frames(2);
     assert_eq!(h.app.settings().open_tabs, vec![ToolId::Uuid]);
     assert_eq!(h.app.page(), Page::Tool(ToolId::Uuid));
@@ -420,7 +435,8 @@ fn tab_width_lock_keeps_close_button_under_cursor_for_rapid_closing() {
     let spot_x = 490.0;
     h.ctx.input.pointer = Some((spot_x, 60.0));
     h.frames(2);
-    h.app.trigger_middle_click_for_test();
+    h.ctx.input.middle_pressed = true;
+    h.ctx.input.middle_released = true;
     h.frames(6);
     assert_eq!(
         h.app.settings().open_tabs,
@@ -428,7 +444,8 @@ fn tab_width_lock_keeps_close_button_under_cursor_for_rapid_closing() {
     );
 
     // Without moving the cursor, middle-click again: must close Cron (still under spot_x via lock).
-    h.app.trigger_middle_click_for_test();
+    h.ctx.input.middle_pressed = true;
+    h.ctx.input.middle_released = true;
     h.frames(6);
     assert_eq!(
         h.app.settings().open_tabs,
@@ -529,6 +546,52 @@ fn sidebar_scroll_handles_wheel_thumb_drag_and_modal_isolation() {
 }
 
 #[test]
+fn wheel_scrolls_only_the_hovered_textarea() {
+    // The first half fits in a few columns. Only the lower half has ink in the sampled
+    // rectangles, well away from the caret, panel borders and scrollbars.
+    let json = format!(
+        "[\n{}{}null\n]",
+        "null,\n".repeat(50),
+        "\"MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM\",\n".repeat(50)
+    );
+
+    let marker_visible = |target: &Offscreen, (x, y): (usize, usize)| {
+        let frame = target.snapshot();
+        let stride = frame.width as usize;
+        let background = frame.pixels[y * stride + x];
+        (y..y + 50).any(|row| {
+            frame.pixels[row * stride + x..row * stride + x + 60]
+                .iter()
+                .any(|&pixel| pixel != background)
+        })
+    };
+
+    for (width, input, output) in [
+        (1200.0, (390, 340), (840, 340)), // side by side
+        (880.0, (390, 340), (390, 560)),  // stacked
+    ] {
+        let mut h = Harness::new();
+        h.target = Offscreen::new(width, 780.0, 1.0).expect("offscreen");
+        h.app.open_tool_with_text(ToolId::JsonFormatter, &json);
+        h.frames(6);
+        let markers = |h: &Harness| [input, output].map(|p| marker_visible(&h.target, p));
+        assert_eq!(markers(&h), [false, false]);
+        for ((x, y), delta, expected) in [
+            (input, 2000.0, [true, false]),
+            (output, 2000.0, [true, true]),
+            (input, -2000.0, [false, true]),
+            (output, -2000.0, [false, false]),
+        ] {
+            h.ctx.input.pointer = Some((x as f32, y as f32));
+            h.ctx.input.scroll = delta;
+            h.ctx.input.scroll_notches = true;
+            h.frames(6);
+            assert_eq!(markers(&h), expected, "wheel at ({x}, {y}), delta={delta}");
+        }
+    }
+}
+
+#[test]
 fn tool_textarea_does_not_grow_or_flicker_while_scrolling() {
     let mut h = Harness::new();
     h.app
@@ -559,8 +622,15 @@ fn tool_textarea_does_not_grow_or_flicker_while_scrolling() {
         "tool page should scroll down on wheel input"
     );
 
-    // Once scrolling settles, consecutive frames must be pixel-identical (no 1-row flicker).
-    h.frames(4);
+    // CPUI keeps the page scrollbar visible for 600 ms, then fades it out. Row counts
+    // must remain stable throughout, and the settled image must be pixel-identical.
+    for _ in 0..16 {
+        h.frames(1);
+        assert_eq!(
+            featherkit::widgets::fit::fitted_rows_for_test("text-utils", 1),
+            Some(settled_rows)
+        );
+    }
     let settled_down = h.target.snapshot().pixels.clone();
     for frame in 0..4 {
         h.frames(1);
@@ -569,9 +639,8 @@ fn tool_textarea_does_not_grow_or_flicker_while_scrolling() {
             Some(settled_rows),
             "rows drifted at rest frame {frame}"
         );
-        assert_eq!(
-            settled_down,
-            h.target.snapshot().pixels,
+        assert!(
+            settled_down == h.target.snapshot().pixels,
             "rendered pixels flickered at rest frame {frame}"
         );
     }

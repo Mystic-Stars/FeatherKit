@@ -34,17 +34,6 @@ use self::motion::{
 
 pub use self::motion::TAB_BAR_H;
 
-/// Middle mouse button transitions observed since the previous frame.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct MiddleInput {
-    /// Middle button was pressed down.
-    pub pressed: bool,
-    /// Middle button was released.
-    pub released: bool,
-    /// Synthetic single-frame middle click (used by automated offscreen tests).
-    pub instant_click: bool,
-}
-
 /// Interactions reported by the tab bar.
 #[derive(Debug, Default, Clone)]
 pub struct TabEvents {
@@ -76,7 +65,6 @@ pub fn show(
     ui: &mut Ui<'_>,
     page: Page,
     tabs: &[ToolId],
-    middle: MiddleInput,
     can_reopen: bool,
     leading: impl FnOnce(&mut Ui<'_>),
 ) -> TabEvents {
@@ -649,22 +637,15 @@ pub fn show(
                                 edge_fades(ui, view_w, scroll_snapped, max_scroll);
                             }
 
-                            // Handle middle-click close (press+release on same tab, or synthetic click).
-                            if middle.pressed {
+                            // A tab and its close button share a single middle-click target.
+                            if ui.input().middle_pressed {
                                 state.middle_pressed = hovered_tab_id.map(|(id, _, _)| id);
                             }
-                            if middle.released
+                            if ui.input().middle_released
                                 && let Some(pressed_id) = state.middle_pressed.take()
                                 && let Some((id, idx, w)) = hovered_tab_id
                                 && id == pressed_id
                                 && ev.close_tabs.is_empty()
-                            {
-                                state.pending_width_lock = Some((idx, w));
-                                ev.close_tabs = vec![id];
-                            }
-                            if middle.instant_click
-                                && ev.close_tabs.is_empty()
-                                && let Some((id, idx, w)) = hovered_tab_id
                             {
                                 state.pending_width_lock = Some((idx, w));
                                 ev.close_tabs = vec![id];
